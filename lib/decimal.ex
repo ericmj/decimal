@@ -1913,8 +1913,9 @@ defmodule Decimal do
   The following options are supported:
 
     * `:max_digits` - maximum number of significant decimal digits in the parsed
-      coefficient. Leading zeros are not counted, but trailing zeros are. Defaults
-      to `#{@default_max_digits}`. Pass `:infinity` to disable.
+      coefficient. Leading zeros are not counted. Trailing zeros are, unless they
+      end an integer written without a fraction, where they count toward the
+      exponent. Defaults to `#{@default_max_digits}`. Pass `:infinity` to disable.
     * `:max_exponent` - maximum absolute value of the parsed decimal exponent,
       after fractional digits are accounted for. Defaults to
       `#{@default_max_exponent}`. Pass `:infinity` to disable.
@@ -3282,7 +3283,14 @@ defmodule Decimal do
         :error
 
       exceeds_limit?(total_size - leading_zeros, limits.max_digits) ->
-        :error
+        parse_integer_trailing_zeros(
+          bin,
+          int_size,
+          total_size,
+          leading_zeros,
+          after_float,
+          limits
+        )
 
       true ->
         float_size = total_size - int_size
@@ -3297,6 +3305,38 @@ defmodule Decimal do
         end
     end
   end
+
+  # `to_string(d, :normal)` writes a positive exponent as trailing zeros, so an
+  # integer over the digit limit is checked again with them counted as exponent.
+  # The exponent bound is checked first so that long runs of zeros are rejected
+  # without being counted.
+  defp parse_integer_trailing_zeros(bin, size, size, leading_zeros, after_int, limits) do
+    significant = size - leading_zeros
+    digits = binary_part(bin, 0, size)
+
+    with true <- within_exponent_limit?(significant - limits.max_digits, limits.max_exponent),
+         trailing_zeros = count_trailing_zeros(digits, 0),
+         false <- exceeds_limit?(significant - trailing_zeros, limits.max_digits),
+         {:ok, exp, rest} <- parse_exp(after_int, -trailing_zeros, limits.max_exponent) do
+      coef = :erlang.binary_to_integer(binary_part(digits, 0, size - trailing_zeros))
+      {%Decimal{coef: coef, exp: exp}, rest}
+    else
+      _ -> :error
+    end
+  end
+
+  defp parse_integer_trailing_zeros(_bin, _int_size, _total_size, _leading, _rest, _limits),
+    do: :error
+
+  defp count_trailing_zeros(digits, count) when count < byte_size(digits) do
+    if :binary.at(digits, byte_size(digits) - count - 1) == ?0 do
+      count_trailing_zeros(digits, count + 1)
+    else
+      count
+    end
+  end
+
+  defp count_trailing_zeros(_digits, count), do: count
 
   # Short coefficients came out of the scan already. Longer ones convert each
   # digit run separately and shift the integer part up, rather than copying the
