@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## Unreleased
+
+### Bug fixes
+
+* Fix `Decimal.parse/2` and `Decimal.new/2` rejecting the `:normal` output of
+  values with a positive exponent (e.g. `Decimal.new("1E+43")`). Trailing
+  zeros of an integer written without a fraction no longer count toward
+  `:max_digits`; they count toward the exponent.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
