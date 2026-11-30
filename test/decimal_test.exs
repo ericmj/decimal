@@ -102,6 +102,8 @@ defmodule DecimalTest do
     assert Decimal.parse("1200", max_digits: 1) == :error
     assert Decimal.parse("1200.0", max_digits: 2) == :error
     assert Decimal.parse("1200", max_digits: 2, max_exponent: 1) == :error
+    assert Decimal.parse("1200", max_digits: 3, max_exponent: 1) == {d(1, 120, 1), ""}
+    assert Decimal.parse("1200", max_digits: 2, max_exponent: :infinity) == {d(1, 12, 2), ""}
 
     assert Decimal.parse("1e10", max_exponent: 10) == {d(1, 1, 10), ""}
     assert Decimal.parse("1e10", max_exponent: 9) == :error
@@ -147,6 +149,7 @@ defmodule DecimalTest do
     end)
 
     assert Decimal.parse("1" <> String.duplicate("0", 6144)) == {d(1, 1, 6144), ""}
+    assert Decimal.parse("1" <> String.duplicate("0", 6145)) == {d(1, 10, 6144), ""}
   end
 
   test "parse/2 with very long digit strings under explicit limits" do
