@@ -100,6 +100,13 @@ defmodule Decimal.IntegerLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.mult_integers a b requires
       """
+
+    law scale_value(x),
+      requires: finite?(x),
+      ensures: Decimal.scale(decimal(x)) == max(0, -elem(x, 2)),
+      proof: ~LEAN"""
+      exact DecimalLaws.scale_value x requires
+      """
   end
 
   def integral?({_sign, coef, exp}), do: coef == 0 or exp >= 0 or rem(coef, pow10(-exp)) == 0
