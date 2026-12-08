@@ -7,8 +7,8 @@ defmodule Decimal.StringLawsTest do
   # Lean checks the laws of the group for longer than ExUnit's default timeout.
   @moduletag timeout: 1_800_000
 
-  # The default `to_string/2` :max_digits is 6178, so an integer of more
-  # digits raises instead of printing.
+  # Integers below this bound print within the default `to_string/2`
+  # :max_digits of 6179; an integer of more digits raises instead.
   @to_string_limit Integer.pow(10, 6178)
 
   laws "string" do

@@ -17,7 +17,8 @@ set_option linter.unusedSimpArgs false
 most 34 digits. With both aligned at the smaller exponent, as `N` and `D`, the
 quotient is `N / D` and the remainder `N - D * (N / D)` at that exponent, which
 `context/4` returns as is; a zero quotient keeps its exponent within the
-context's limits and leaves the dividend as the remainder.
+context's limits and leaves the dividend, which `context/4` returns as is, as
+the remainder.
 -/
 
 namespace DecimalLaws
@@ -148,7 +149,7 @@ theorem div_rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
       apply writes_ctx_get <;> intro G <;>
       simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte,
         Erlang.erlang.«-/2_integers», bind_assoc] <;>
-      exact writes_bind (ctx4_zero D' _ _ G) (writes_ok _)
+      exact writes_bind (ctx4_zero D' _ _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
   · split
     · rename_i heq; simp at heq; omega
     by_cases z : A * 10 ^ p / (B * 10 ^ q) = 0
@@ -158,7 +159,7 @@ theorem div_rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
         apply writes_ctx_get <;> intro G <;>
         simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte,
           Erlang.erlang.«-/2_integers», bind_assoc] <;>
-        exact writes_bind (ctx4_zero D' _ _ G) (writes_ok _)
+        exact writes_bind (ctx4_zero D' _ _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
     · by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>

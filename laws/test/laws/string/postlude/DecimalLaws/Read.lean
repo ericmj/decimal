@@ -129,7 +129,7 @@ theorem exp_value_code (E R : List UInt8) (acc : Int) (neg : Bool) (fs : Nat)
         (if neg then -(val E : Int) else val E) - fs ≤ 6144) := by
       cases neg <;> simp <;> omega
     have gt : (L : Int) < (E.length : Int) - (lzc E : Int) := by omega
-    simp [Elixir.Decimal.«exp_value/8», cl, gt, expResult, nr]
+    simp [Elixir.Decimal.«exp_value/8», Erlang.erlang.«abs/1», cl, gt, expResult, nr]
   · have ngt : ¬ (L : Int) < (E.length : Int) - (lzc E : Int) := by omega
     have dv : Elixir.Decimal.«exp_digits_value/4» (bin (E ++ R)) (.integer E.length) (.integer (lzc E))
         (.integer acc) = .ok (.integer (val E)) := by
@@ -154,7 +154,7 @@ theorem exp_value_code (E R : List UInt8) (acc : Int) (neg : Bool) (fs : Nat)
       cases neg <;> simp [Elixir.Decimal.«exponent/3», boolT, Erlang.erlang.«-/1»]
     generalize (if neg then -(val E : Int) else val E) = v at ex
     by_cases hw : -6144 ≤ v - fs ∧ v - fs ≤ 6144 <;>
-      simp [Elixir.Decimal.«exp_value/8», cl, ngt, dv, ex, within_code, expResult, hw, Term.true, Term.false]
+      simp [Elixir.Decimal.«exp_value/8», Erlang.erlang.«abs/1», cl, ngt, dv, ex, within_code, expResult, hw, Term.true, Term.false]
 
 theorem parse_exp_code {exp : Term} {X : List UInt8} {ev : Int} (hX : Expo exp X ev) (R : List UInt8)
     (hR : ∀ b ∈ R.head?, ¬ isDig b ∧ b ≠ 101 ∧ b ≠ 69) (fs : Nat) :

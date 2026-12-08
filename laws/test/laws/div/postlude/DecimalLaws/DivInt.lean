@@ -113,7 +113,7 @@ theorem intdiv_gen (s : Int) (A : Nat) (e1 : Int) (B : Nat) (e2 : Int) (p q : Na
   have p34 : «pow10/1» (.integer 34) = .ok (.integer (10 ^ 34)) := pow10_nat 34
   have qn : ¬ A * 10 ^ p / (B * 10 ^ q) = 0 := by omega
   rw [div_nat _ _ (Nat.ne_of_gt (Nat.mul_pos hB0 (pow_pos10 _))), eq, Lynx.Except.ok_bind, p34,
-    Lynx.Except.ok_bind, cmp_gt, decide_eq_false (by omega : ¬ ((10 : Int) ^ 34 < ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int))),
+    Lynx.Except.ok_bind, cmp_ge, decide_eq_false (by omega : ¬ ((10 : Int) ^ 34 ≤ ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int))),
     boolT_false, ite_eq_right qn, Lynx.Except.ok_bind]
   rfl
 
