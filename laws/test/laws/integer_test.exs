@@ -18,9 +18,13 @@ defmodule Decimal.IntegerLawsTest do
       "shared/common",
       "shared/digits",
       "shared/context",
+      "shared/context4",
+      "shared/context1",
       "shared/finite",
       "shared/pow10",
       "shared/strip",
+      "shared/add",
+      "shared/mult",
       "integer/postlude"
     ]
 
@@ -71,10 +75,39 @@ defmodule Decimal.IntegerLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.to_integer_value x requires
       """
+
+    law compare_integers(a, b),
+      requires: is_integer(a) and is_integer(b),
+      ensures: Decimal.compare(a, b) == integer_order(a, b),
+      proof: ~LEAN"""
+      exact DecimalLaws.compare_integers a b requires
+      """
+
+    law add_integers(a, b),
+      requires:
+        is_integer(a) and is_integer(b) and abs(a) < div(max_coef(), 10) and
+          abs(b) < div(max_coef(), 10),
+      ensures:
+        Decimal.to_integer(Decimal.add(a, b)) == a + b and
+          Decimal.to_integer(Decimal.sub(a, b)) == a - b,
+      proof: ~LEAN"""
+      exact DecimalLaws.add_integers a b requires
+      """
+
+    law mult_integers(a, b),
+      requires: is_integer(a) and is_integer(b) and abs(a * b) < max_coef(),
+      ensures: Decimal.to_integer(Decimal.mult(a, b)) == a * b,
+      proof: ~LEAN"""
+      exact DecimalLaws.mult_integers a b requires
+      """
   end
 
   def integral?({_sign, coef, exp}), do: coef == 0 or exp >= 0 or rem(coef, pow10(-exp)) == 0
 
   def integer_of({sign, coef, exp}) when exp >= 0, do: sign * coef * pow10(exp)
   def integer_of({sign, coef, exp}), do: sign * div(coef, pow10(-exp))
+
+  def integer_order(a, b) when a < b, do: :lt
+  def integer_order(a, b) when a > b, do: :gt
+  def integer_order(_a, _b), do: :eq
 end
