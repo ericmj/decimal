@@ -288,12 +288,12 @@ theorem compare_transitive (x y z : Term)
   simp only [c, ↓reduceIte]
 
 open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
-theorem value_compare_zero (s : Int) (c : Nat) (e : Int) :
-    «value_compare/2» (dec s c e)
-        (.map [(.atom "exp", .integer 0), (.atom "__struct__", .atom "Elixir.Decimal"),
-          (.atom "sign", .integer 1), (.atom "coef", .integer 0)]) =
-      .ok (ordAtom (icmp (s * (c * ((10 ^ (e - 0).toNat : Nat) : Int))) 0)) := by
+theorem value_compare_zero (s : Int) (c : Nat) (e : Int) (z : Term)
+    (hz : Term.getMapKeys [.atom "__struct__", .atom "coef", .atom "exp", .atom "sign"] z =
+      [.atom "Elixir.Decimal", .integer 0, .integer 0, .integer 1]) :
+    «value_compare/2» (dec s c e) z = .ok (ordAtom (icmp (s * (c * ((10 ^ (e - 0).toNat : Nat) : Int))) 0)) := by
   rw [«value_compare/2»]
+  simp only [hz]
   cmp_maps
   simp only [min_int, mul_int, sub_int, Lynx.Except.ok_bind]
   rw [show e - min e 0 = ((e - 0).toNat : Int) by omega,
@@ -307,7 +307,8 @@ open Elixir.Decimal.CompareLawsTest in
 theorem positive_value (x : Term) (requires : «positive_value:requires/1» x = .ok Term.true) :
     «positive_value:ensures/1» x = .ok Term.true := by
   obtain ⟨s, c, e, hs, rfl⟩ := finite_spec requires
-  simp only [«positive_value:ensures/1», decimal_tuple, Lynx.Except.ok_bind, value_compare_zero]
+  simp (disch := exact id rfl) only [«positive_value:ensures/1», decimal_tuple, Lynx.Except.ok_bind,
+    value_compare_zero]
   rcases c with _ | k
   · rcases hs with rfl | rfl <;> simp only [Elixir.Decimal.«positive?/1»] <;> cmp_maps <;>
       simp [ordAtom, icmp, Erlang.erlang.«==/2»]
@@ -319,7 +320,8 @@ open Elixir.Decimal.CompareLawsTest in
 theorem negative_value (x : Term) (requires : «negative_value:requires/1» x = .ok Term.true) :
     «negative_value:ensures/1» x = .ok Term.true := by
   obtain ⟨s, c, e, hs, rfl⟩ := finite_spec requires
-  simp only [«negative_value:ensures/1», decimal_tuple, Lynx.Except.ok_bind, value_compare_zero]
+  simp (disch := exact id rfl) only [«negative_value:ensures/1», decimal_tuple, Lynx.Except.ok_bind,
+    value_compare_zero]
   rcases c with _ | k
   · rcases hs with rfl | rfl <;> simp only [Elixir.Decimal.«negative?/1»] <;> cmp_maps <;>
       simp [ordAtom, icmp, Erlang.erlang.«==/2»]

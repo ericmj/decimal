@@ -21,15 +21,31 @@ namespace DecimalLaws
 
 open Elixir.Decimal
 
+theorem getMapKeys_map (keys : List Term) (entries : List (Term × Term)) :
+    Term.getMapKeys keys (.map entries) =
+      (keys.mapM fun key =>
+        (entries.find? fun entry => Term.equalExact (Term.fuel key entry.1) key entry.1).map Prod.snd).getD [] :=
+  rfl
+
+/-- `dl_maps` that reads the default context with the `ctx_keys` lemmas. It
+unfolds lookups only in map literals, so a lookup in a variable, such as the
+context before `ctx_get_bind` replaces it with `ctxF`, stays for those lemmas. -/
+macro "ctx_maps" : tactic => `(tactic| simp only [getMapKeys_map, List.mapM_cons, List.mapM_nil,
+  List.find?_cons, Term.equalExact_eq_decide, Term.compareExact_atoms, Std.LawfulEqOrd.compare_eq_iff_eq,
+  String.reduceEq, decide_true, decide_false, Option.map_some, Option.bind_some, Option.getD_some,
+  Option.pure_def, Option.bind_eq_bind, List.find?_nil, Option.map_none, Option.bind_none, Option.getD_none,
+  ctx_keys_struct, ctx_keys_precision, ctx_keys_rounding, ctx_keys_emax, ctx_keys_emin, ctx_keys_flags,
+  ctx_keys_etiny, ctx_keys_emax_emin, ctx_keys_struct_rounding])
+
 macro "ctx4_zero" : tactic => `(tactic| (
   rw [«context/4»]
-  dl_maps [ctxF]
+  ctx_maps
   rw [«context/5»]
-  dl_maps [ctxF]
+  ctx_maps
   split
   · rename_i h; simp at h
   rw [«exponent_limits/5»]
-  dl_maps [ctxF]
+  ctx_maps
   try simp only [Int.natCast_zero]
   simp only [isMember_int_special, guard_false, Lynx.Except.ok_bind, «etiny/1», ne_int_atom,
     Lynx.Except.andAlso_true, Erlang.erlang.«>/2_integers», Erlang.erlang.«</2_integers»]
@@ -40,9 +56,9 @@ macro "ctx4_pos" c:ident hc:ident : tactic => `(tactic| (
   have := ndig_le_of_lt $c:ident 34 (by omega) (by exact_mod_cast $hc:ident)
   have := ndig_pos $c:ident
   rw [«context/4»]
-  dl_maps [ctxF]
+  ctx_maps
   rw [«context/5»]
-  dl_maps [ctxF]
+  ctx_maps
   split
   · rename_i heq; simp at heq
   split

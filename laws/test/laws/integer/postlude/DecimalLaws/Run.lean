@@ -40,7 +40,7 @@ theorem div_int_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c
   obtain ⟨f, hg⟩ := hg
   rw [ofTable_succ, «div_int/2».eq_def]
   dsimp only [Dispatcher.step]
-  dl_maps
+  ctx_maps
   split
   all_goals (try (split; · rename_i heq; simp at heq; omega))
   all_goals (try (split; · rename_i heq; simp at heq; omega))
@@ -49,7 +49,7 @@ theorem div_int_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c
     by_cases hs : s1 = s2 <;>
       simp only [hs, ↓reduceIte, Term.«true», Term.«false», Lynx.Result.pure_eq_ok, rok_bind, bind_assoc,
         ctx_get_bind, Result.get_continuation_apply, hg] <;>
-      dl_maps [ctxF] <;>
+      ctx_maps <;>
       simp only [Lynx.Result.pure_eq_ok, rok_bind, intdiv_spec _ c1 c2 h2 h1 h2', Lynx.Result.ofExcept_ok] <;>
       by_cases lt : c1 < c2 <;>
       simp only [lt, ↓reduceIte, rok_bind, Erlang.erlang.«-/2_integers», Lynx.Result.ofExcept_ok,
@@ -83,7 +83,7 @@ theorem rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : 
     have := Nat.mod_lt c1 h2; omega
   rw [ofTable_succ, «rem/2».eq_def]
   dsimp only [Dispatcher.step]
-  dl_maps
+  ctx_maps
   split
   all_goals (try (split; · rename_i heq; simp at heq; omega))
   all_goals (try (split; · rename_i heq; simp at heq; omega))
@@ -92,7 +92,7 @@ theorem rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : 
     by_cases hs : s1 = s2 <;>
       simp only [hs, ↓reduceIte, Term.«true», Term.«false», Lynx.Result.pure_eq_ok, rok_bind, bind_assoc,
         ctx_get_bind, Result.get_continuation_apply, hg] <;>
-      dl_maps [ctxF] <;>
+      ctx_maps <;>
       simp only [Lynx.Result.pure_eq_ok, rok_bind, intdiv_spec _ c1 c2 h2 h1 h2', Lynx.Result.ofExcept_ok] <;>
       by_cases lt : c1 < c2 <;>
       simp only [lt, ↓reduceIte, rok_bind, Lynx.Result.ofExcept_ok, Lynx.Result.pure_eq_ok, remT,
@@ -111,7 +111,7 @@ theorem div_rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c
     have := Nat.mod_lt c1 h2; omega
   rw [ofTable_succ, «div_rem/2».eq_def]
   dsimp only [Dispatcher.step]
-  dl_maps
+  ctx_maps
   split
   all_goals (try (split; · rename_i heq; simp at heq; omega))
   all_goals (try (split; · rename_i heq; simp at heq; omega))
@@ -120,7 +120,7 @@ theorem div_rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c
     by_cases hs : s1 = s2 <;>
       simp only [hs, ↓reduceIte, Term.«true», Term.«false», Lynx.Result.pure_eq_ok, rok_bind, bind_assoc,
         ctx_get_bind, Result.get_continuation_apply, hg] <;>
-      dl_maps [ctxF] <;>
+      ctx_maps <;>
       simp only [Lynx.Result.pure_eq_ok, rok_bind, intdiv_spec _ c1 c2 h2 h1 h2', Lynx.Result.ofExcept_ok] <;>
       by_cases lt : c1 < c2 <;>
       simp only [lt, ↓reduceIte, rok_bind, bind_assoc, Erlang.erlang.«-/2_integers», Lynx.Result.ofExcept_ok,
