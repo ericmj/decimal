@@ -79,7 +79,7 @@ theorem rbody_cons (c : Nat) (e : Int) : ∃ b r, rbody c e = b :: r ∧ isDig b
   obtain ⟨b, r, hds, hb⟩ := dg_head c
   exact ⟨b, r ++ (if e = 0 then [] else 69 :: itb e), by simp [rbody, hds], hb⟩
 
-open Elixir.Decimal.StringLawsTest in
+open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
 theorem parse_to_string_raw (x : Term) (requires : «parse_to_string_raw:requires/1» x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.apply «parse_to_string_raw:ensures/1» Erlang.program.fun_table depth x = .ok Term.true := by

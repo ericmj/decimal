@@ -3,6 +3,7 @@ module
 public import Lynx
 public import Elixir.Decimal
 public import Elixir.Decimal.IntegerLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Basic
 
@@ -97,13 +98,13 @@ theorem integer_q_spec (n : Nat) (s c e : Int) (hc : 0 ≤ c) :
   simp only [e0, ↓reduceIte, Erlang.erlang.«-/1_integer», Lynx.Except.ok_bind, hk, tzal_spec c hc]
   simp [Integral, c0, e0, hk]
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem test_pow10 (k : Nat) :
-    Elixir.Decimal.IntegerLawsTest.«pow10/1» (.integer k) = .ok (.integer (10 ^ k)) := by
+    Elixir.DecimalLaws.«pow10/1» (.integer k) = .ok (.integer (10 ^ k)) := by
   induction k with
-  | zero => rw [Elixir.Decimal.IntegerLawsTest.«pow10/1».eq_def]; rfl
+  | zero => rw [Elixir.DecimalLaws.«pow10/1».eq_def]; rfl
   | succ k ih =>
-    rw [Elixir.Decimal.IntegerLawsTest.«pow10/1».eq_def]
+    rw [Elixir.DecimalLaws.«pow10/1».eq_def]
     split
     · rename_i heq; simp at heq; omega
     simp only [Erlang.erlang.«>/2_integers», show (0 : Int) < ((k + 1 : Nat) : Int) by omega,
@@ -113,7 +114,7 @@ theorem test_pow10 (k : Nat) :
     simp only [Lynx.Except.ok_bind, Erlang.erlang.«*/2_integers», Term.«true», Lynx.Except.guard_ok,
       Int.pow_succ, Int.mul_comm]
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem integral_spec (s c e : Int) (hc : 0 ≤ c) :
     «integral?/1» (.tuple #[.integer s, .integer c, .integer e]) =
       .ok (if Integral c e then Term.true else Term.false) := by
@@ -130,7 +131,7 @@ theorem integral_spec (s c e : Int) (hc : 0 ≤ c) :
   rw [Erlang.erlang.«rem/2_nonneg» _ _ hc (Int.pow_ne_zero (by decide))]
   simp [Integral, c0, e0, hk, Int.dvd_iff_emod_eq_zero]
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem finite_spec {x : Term} (h : «finite?/1» x = .ok Term.true) :
     ∃ s c e : Int, x = .tuple #[.integer s, .integer c, .integer e] ∧ (s = 1 ∨ s = -1) ∧ 0 ≤ c := by
   rw [«finite?/1».eq_def] at h
@@ -151,7 +152,7 @@ theorem finite_spec {x : Term} (h : «finite?/1» x = .ok Term.true) :
     exact ⟨s, c, e, rfl, by omega, hc0'⟩
   · simp at h
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem integer_value (x : Term)
     (requires : «integer_value:requires/1» x = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →

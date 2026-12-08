@@ -5,6 +5,7 @@ public import DecimalLaws.Compare
 public import DecimalLaws.Context
 public import Elixir.Decimal
 public import Elixir.Decimal.CompareLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 
 @[expose] public section
@@ -82,7 +83,7 @@ theorem tb_holds {p : Prop} [Decidable p]
   · exact hp
   · simp [tb, hp] at h
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem representable_spec {x : Term} (h : «representable?/1» x = .ok Term.true) :
     ∃ s : Int, ∃ c : Nat, ∃ e : Int, (s = 1 ∨ s = -1) ∧ c < 10 ^ 34 ∧ -6176 ≤ e ∧ e ≤ 6111 ∧
       x = .tuple #[.integer s, .integer c, .integer e] := by
@@ -136,7 +137,7 @@ theorem ne_lt_atom (o : Ordering) :
     Erlang.erlang.«/=/2» (ordAtom o) (.atom "lt") = .ok (if o = .lt then .atom "false" else .atom "true") := by
   cases o <;> simp [ordAtom, Erlang.erlang.«/=/2»]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem max_value (x y : Term) (requires : «max_value:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «max_value:ensures/2» Erlang.program.fun_table depth x y) =
@@ -176,7 +177,7 @@ theorem max_value (x y : Term) (requires : «max_value:requires/2» x y = .ok Te
     simp only [value_compare_code, icmp_self, ne_lt_atom, Lynx.Result.ofExcept_ok, Lynx.Result.ok_bind,
       reduceCtorEq, ↓reduceIte, Result.ok_apply]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem min_value (x y : Term) (requires : «min_value:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «min_value:ensures/2» Erlang.program.fun_table depth x y) =

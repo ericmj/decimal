@@ -6,6 +6,7 @@ public import DecimalLaws.Code
 public import DecimalLaws.Context
 public import DecimalLaws.Run
 public import Elixir.Decimal.NormalizeLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 
 @[expose] public section
@@ -14,7 +15,7 @@ open Lynx
 
 namespace DecimalLaws
 
-open Elixir.Decimal.NormalizeLawsTest
+open Elixir.Decimal.NormalizeLawsTest Elixir.DecimalLaws
 
 theorem representable_spec {x : Term} (h : «representable?/1» x = .ok Term.true) :
     ∃ (s : Int) (c : Nat) (e : Int), x = .tuple ⟨[.integer s, .integer c, .integer e]⟩ ∧

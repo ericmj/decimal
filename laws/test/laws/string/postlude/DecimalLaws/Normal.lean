@@ -64,7 +64,7 @@ theorem to_string_normal_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e : I
     simp [dec, Term.getMapKeys]
   simp [Elixir.Decimal.«to_string/2», keys, check_normal_code s c e hc he, do_to_string_normal_code s hs c e hc he]
 
-open Elixir.Decimal.StringLawsTest in
+open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
 theorem req_normal_facts (x : Term) (h : «parse_to_string_normal:requires/1» x = .ok Term.true) :
     ∃ (s : Int) (c : Nat) (e : Int), x = .tuple #[.integer s, .integer c, .integer e] ∧ (s = 1 ∨ s = -1) ∧
       c < 10 ^ 34 ∧ -6144 ≤ e ∧ e ≤ 0 := by
@@ -90,7 +90,7 @@ theorem req_normal_facts (x : Term) (h : «parse_to_string_normal:requires/1» x
     · exact ⟨-1, c.toNat, e, by rw [tc], by simp, by omega, by omega, by omega⟩
   · simp at hf
 
-open Elixir.Decimal.StringLawsTest in
+open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
 theorem parse_to_string_normal (x : Term) (requires : «parse_to_string_normal:requires/1» x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.apply «parse_to_string_normal:ensures/1» Erlang.program.fun_table depth x = .ok Term.true := by

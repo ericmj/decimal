@@ -3,6 +3,7 @@ module
 public import Lynx
 public import DecimalLaws.Digits
 public import Elixir.Decimal.NormalizeLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 
 @[expose] public section
@@ -28,11 +29,11 @@ theorem pow10_small (n : Nat) (h : n ≤ 40) : «pow10/1» (.integer n) = .ok (.
   omega
 
 theorem test_pow10 (n : Nat) :
-    NormalizeLawsTest.«pow10/1» (.integer n) = .ok (.integer ((10 : Int) ^ n)) := by
+    Elixir.DecimalLaws.«pow10/1» (.integer n) = .ok (.integer ((10 : Int) ^ n)) := by
   induction n with
-  | zero => rw [NormalizeLawsTest.«pow10/1».eq_def]; rfl
+  | zero => rw [Elixir.DecimalLaws.«pow10/1».eq_def]; rfl
   | succ n ih =>
-    rw [NormalizeLawsTest.«pow10/1».eq_def]
+    rw [Elixir.DecimalLaws.«pow10/1».eq_def]
     split
     · rename_i h; simp at h; omega
     · simp [ih, Int.pow_succ, Int.mul_comm]

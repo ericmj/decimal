@@ -3,6 +3,7 @@ module
 public import Lynx
 public import Elixir.Decimal
 public import Elixir.Decimal.RoundLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Round
 
@@ -20,7 +21,7 @@ that value reduces to arithmetic on `roundM`.
 
 namespace DecimalLaws
 
-open Elixir.Decimal.RoundLawsTest
+open Elixir.Decimal.RoundLawsTest Elixir.DecimalLaws
 
 theorem finite_spec (x : Term) (h : «finite?/1» x = .ok Term.true) :
     ∃ s : Int, ∃ c : Nat, ∃ e : Int, (s = 1 ∨ s = -1) ∧ x = .tuple #[.integer s, .integer c, .integer e] := by

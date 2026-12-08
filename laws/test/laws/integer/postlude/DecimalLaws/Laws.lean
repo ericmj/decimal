@@ -3,6 +3,7 @@ module
 public import Lynx
 public import Elixir.Decimal
 public import Elixir.Decimal.IntegerLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Basic
 public import DecimalLaws.Run
@@ -32,7 +33,7 @@ theorem is_integer_spec {x : Term} (h : Erlang.erlang.«is_integer/1» x = .ok T
 theorem sgn_mul (i : Int) : sgn i * (i.natAbs : Int) = i := by
   unfold sgn; split <;> omega
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem to_integer_new (x : Term)
     (requires : «to_integer_new:requires/1» x = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -95,15 +96,15 @@ theorem req_body (a b : Term)
     · simpa using q
     · simp [q] at hlb
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem div_req {a b : Term} (h : «div_int_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     DivReq a b := req_body a b h
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem rem_req {a b : Term} (h : «rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     DivReq a b := req_body a b h
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem div_rem_req {a b : Term} (h : «div_rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     DivReq a b := req_body a b h
 
@@ -129,7 +130,7 @@ theorem rok_run {α : Type} (v : α) (env : Environment) (ch : List ScheduleChoi
     ((Result.ok v : Result α).run env ch).1 = .ok v := by
   simp
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem div_int_integers (a b : Term)
     (requires : «div_int_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -149,7 +150,7 @@ theorem div_int_integers (a b : Term)
   · simp only [lt, ↓reduceIte]
     exact rok_run _ _ _
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem rem_integers (a b : Term)
     (requires : «rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -169,7 +170,7 @@ theorem rem_integers (a b : Term)
   · simp only [lt, ↓reduceIte]
     exact rok_run _ _ _
 
-open Elixir.Decimal.IntegerLawsTest in
+open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
 theorem div_rem_integers (a b : Term)
     (requires : «div_rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
