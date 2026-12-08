@@ -17,6 +17,9 @@ defmodule Decimal.Error do
   defexception [:signal, :reason]
 
   @impl true
+  def exception(args) when is_list(args), do: __struct__(args)
+
+  @impl true
   def message(%{signal: signal, reason: reason}) do
     reason = reason && ": " <> reason
     "#{signal}#{reason}"
