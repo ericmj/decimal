@@ -1195,7 +1195,8 @@ defmodule Decimal do
         {result, exact_rem(num1, num2, result, ctx)}
 
       :zero ->
-        {context(%Decimal{sign: div_sign, coef: 0, exp: exp1 - exp2}, [], false, ctx), num1}
+        {context(%Decimal{sign: div_sign, coef: 0, exp: exp1 - exp2}, [], false, ctx),
+         context(num1, [], false, ctx)}
 
       {:error, error, reason, num} ->
         error(error, reason, {num, num}, ctx)

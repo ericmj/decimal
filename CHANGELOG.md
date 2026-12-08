@@ -29,6 +29,14 @@
   `:invalid_operation` with "integer division impossible, quotient too
   large", as they already did for 10^precision + 1.
 
+* Fix `Decimal.div_rem/2` returning the dividend unrounded as the remainder
+  when the quotient is zero, so it could disagree with `Decimal.rem/2` (e.g.
+  `Decimal.div_rem(Decimal.new("1234567890123456789012345678901234e6144"),
+  Decimal.new("9999999999999999999999999999999999e6144"))` returned
+  `{0, 1.234567890123456789012345678901234E+6177}` while `Decimal.rem/2`
+  returned Infinity). The remainder now goes through the context like the
+  one from `Decimal.rem/2`, with the same result and signals.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

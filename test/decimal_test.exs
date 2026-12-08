@@ -811,6 +811,15 @@ defmodule DecimalTest do
     assert Context.get().flags == []
   end
 
+  test "div_rem/2 applies the context to a remainder smaller than the divisor like rem/2" do
+    x = ~d"1234567890123456789012345678901234e6144"
+    y = ~d"9999999999999999999999999999999999e6144"
+
+    assert Decimal.rem(x, y) == d(1, :inf, 0)
+    assert Decimal.div_rem(x, y) == {d(1, 0, 0), d(1, :inf, 0)}
+    assert Enum.sort(Context.get().flags) == [:inexact, :overflow, :rounded]
+  end
+
   test "integer division with equal exponents preserves the quotient size boundary" do
     for precision <- [1, 2, 8], op <- [:div_int, :rem, :div_rem] do
       boundary = Integer.pow(10, precision)
@@ -855,10 +864,11 @@ defmodule DecimalTest do
         {emin, emax, clamped} <- [{-2, 2, 0}, {-6, -2, -2}, {4, 6, 2}] do
       Context.with(%Context{precision: 3, emin: emin, emax: emax}, fn ->
         assert_runs_quickly("integer division at equal huge exponents", fn ->
-          assert Decimal.div_rem(d(-1, 3, exp), d(1, 7, exp)) ==
-                   {d(-1, 0, clamped), d(-1, 3, exp)}
-
+          assert Decimal.div_int(d(-1, 3, exp), d(1, 7, exp)) == d(-1, 0, clamped)
           assert Context.get().flags == if(clamped == 0, do: [], else: [:clamped])
+
+          assert Decimal.div_rem(d(-1, 3, exp), d(1, 7, exp)) ==
+                   {d(-1, 0, clamped), Decimal.rem(d(-1, 3, exp), d(1, 7, exp))}
         end)
       end)
 
