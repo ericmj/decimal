@@ -45,6 +45,12 @@
   returned Infinity). The remainder now goes through the context like the
   one from `Decimal.rem/2`, with the same result and signals.
 
+* Fix `Decimal.parse/1` returning `:error` for a string of 8 or more bytes
+  that starts with "inf" but not "infinity", e.g.
+  `Decimal.parse("Inf,1.5,2.0")`. It now returns Infinity and the rest of the
+  string after "inf", as it does for shorter strings:
+  `{Decimal.new("Infinity"), ",1.5,2.0"}`.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

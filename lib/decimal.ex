@@ -3245,12 +3245,12 @@ defmodule Decimal do
     {count, leading_zeros, acc, rest}
   end
 
-  defp parse_unsign(<<first, remainder::size(7)-binary, rest::binary>>, _limits)
+  defp parse_unsign(<<first, remainder::size(7)-binary, rest::binary>> = bin, _limits)
        when first in [?i, ?I] do
-    if String.downcase(remainder) == "nfinity" do
-      {%Decimal{coef: :inf}, rest}
-    else
-      :error
+    case String.downcase(remainder) do
+      "nfinity" -> {%Decimal{coef: :inf}, rest}
+      "nf" <> _ -> {%Decimal{coef: :inf}, binary_part(bin, 3, byte_size(bin) - 3)}
+      _ -> :error
     end
   end
 
