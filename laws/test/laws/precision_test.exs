@@ -66,6 +66,42 @@ defmodule Decimal.PrecisionLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.div_precision x y p mode requires
       """
+
+    law negate_precision(x, p, mode),
+      requires:
+        finite?(x) and is_integer(p) and p > 0 and mode in @modes and
+          normal_at?(rounded_to(negated(x), p, mode)),
+      ensures:
+        Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
+          Decimal.negate(decimal(x))
+        end) == decimal(rounded_to(negated(x), p, mode)),
+      proof: ~LEAN"""
+      exact DecimalLaws.negate_precision x p mode requires
+      """
+
+    law abs_precision(x, p, mode),
+      requires:
+        finite?(x) and is_integer(p) and p > 0 and mode in @modes and
+          normal_at?(rounded_to(absolute(x), p, mode)),
+      ensures:
+        Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
+          Decimal.abs(decimal(x))
+        end) == decimal(rounded_to(absolute(x), p, mode)),
+      proof: ~LEAN"""
+      exact DecimalLaws.abs_precision x p mode requires
+      """
+
+    law apply_context_precision(x, p, mode),
+      requires:
+        finite?(x) and is_integer(p) and p > 0 and mode in @modes and
+          normal_at?(rounded_to(x, p, mode)),
+      ensures:
+        Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
+          Decimal.apply_context(decimal(x))
+        end) == decimal(rounded_to(x, p, mode)),
+      proof: ~LEAN"""
+      exact DecimalLaws.apply_context_precision x p mode requires
+      """
   end
 
   # The exact value rounded to `precision` digits with the rounding mode, a
@@ -153,4 +189,8 @@ defmodule Decimal.PrecisionLawsTest do
   # The decimal has the value of the tuple and at most `precision` digits.
   def same_value?(%Decimal{coef: coef} = num, expected, precision),
     do: coef < pow10(precision) and value_compare(num, decimal(expected)) == :eq
+
+  def negated({sign, coef, exp}), do: {-sign, coef, exp}
+
+  def absolute({_sign, coef, exp}), do: {1, coef, exp}
 end

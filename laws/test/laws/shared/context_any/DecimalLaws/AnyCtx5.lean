@@ -78,4 +78,27 @@ theorem ctx5_nil_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : M
     «context/5» D num .nil b (.map E) (.atom "nil") = «context/4» D num .nil b (.map E) := by
   simp only [«context/4», ck_struct h]
 
+theorem exponent_limits_zero_any {E : List (Term × Term)} {P : Nat} {m : Mode} {F : Term} (h : CtxOk E P m F)
+    (s e : Int) (dg u b : Term) (h1 : -6143 - (P : Int) + 1 ≤ e) (h2 : e ≤ 6144) :
+    «exponent_limits/5» (dec s 0 e) dg (.map E) u b = .ok (.tuple #[dec s 0 e, .nil]) := by
+  have n1 : ¬ (6144 : Int) < e := by omega
+  have n2 : ¬ e < -6143 - (P : Int) + 1 := by omega
+  rw [«exponent_limits/5»]
+  simp only [dec_keys_coef, isMember_int_special, Lynx.Except.guard_ok, dec_keys3, Term.atom.injEq,
+    String.reduceEq, imp_self, reduceCtorEq]
+  simp [ck_emax_emin h, ne_int_atom, Term.true, cmp_gt, cmp_lt, etiny_any h, is_map_dec, update_exp_dec, n1, n2,
+    boolT]
+
+/-- `context/4` returns a zero whose exponent is from etiny to emax as is. -/
+theorem ctx4_zero_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode} {F : Term}
+    (h : CtxOk E P m F) (s e : Int) (h1 : -6143 - (P : Int) + 1 ≤ e) (h2 : e ≤ 6144) (env : Environment) :
+    ∃ env', Reach env («context/4» D (dec s 0 e) .nil (boolT false) (.map E)) (dec s 0 e) env' := by
+  refine ⟨env, ?_⟩
+  simp only [«context/4», ck_struct h, «context/5», boolT_false, dec_keys_coef, Term.atom.injEq, String.reduceEq,
+    imp_self, reduceCtorEq, false_and, and_false, forall_const,
+    exponent_limits_zero_any h s e _ _ _ h1 h2, ofExcept_ok_bind]
+  have hm : «merge_signals/3» Term.nil Term.nil Term.nil = .ok Term.nil := by simp [«merge_signals/3»]
+  simp only [hm, ofExcept_ok_bind, «handle_error/4»]
+  exact Reach.ok _ _
+
 end DecimalLaws
