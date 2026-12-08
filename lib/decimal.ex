@@ -2227,6 +2227,8 @@ defmodule Decimal do
 
   defp xsd_digit_count(0, _exp), do: 2
 
+  defp xsd_digit_count(coef, exp) when exp >= 0, do: coef_length(coef) + exp + 1
+
   defp xsd_digit_count(coef, exp) do
     {coef, exp} = strip_trailing_zeros(coef, exp)
     digits = coef_length(coef)
