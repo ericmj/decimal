@@ -22,6 +22,7 @@ defmodule Decimal.MultLawsTest do
       "shared/representable",
       "shared/pow10",
       "shared/rounded",
+      "shared/negate",
       "shared/mult",
       "mult/postlude"
     ]
@@ -59,8 +60,21 @@ defmodule Decimal.MultLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.mult_associative x y z requires
       """
+
+    law mult_negate(x, y),
+      requires:
+        finite?(x) and finite?(y) and elem(x, 1) != 0 and elem(y, 1) != 0 and
+          normal?(rounded(product(x, y))),
+      ensures:
+        Decimal.mult(decimal(negated(x)), decimal(y)) ==
+          Decimal.negate(Decimal.mult(decimal(x), decimal(y))),
+      proof: ~LEAN"""
+      exact DecimalLaws.mult_negate x y requires
+      """
   end
 
   def product({sign1, coef1, exp1}, {sign2, coef2, exp2}),
     do: {sign1 * sign2, coef1 * coef2, exp1 + exp2}
+
+  def negated({sign, coef, exp}), do: {-sign, coef, exp}
 end
