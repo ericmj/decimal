@@ -7,6 +7,10 @@ defmodule Decimal.StringLawsTest do
   # Lean checks the laws of the group for longer than ExUnit's default timeout.
   @moduletag timeout: 1_800_000
 
+  # The default `to_string/2` :max_digits is 6178, so an integer of more
+  # digits raises instead of printing.
+  @to_string_limit Integer.pow(10, 6178)
+
   laws "string" do
     cutoffs()
     termination_suffix &Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
@@ -70,6 +74,42 @@ defmodule Decimal.StringLawsTest do
       ensures: Decimal.new(Decimal.to_string(decimal(x))) == decimal(x),
       proof: ~LEAN"""
       exact DecimalLaws.new_to_string x requires
+      """
+
+    law to_string_integer(i),
+      requires: is_integer(i) and abs(i) < @to_string_limit,
+      ensures:
+        Decimal.to_string(Decimal.new(i)) == Integer.to_string(i) and
+          Decimal.to_string(Decimal.new(i), :normal) == Integer.to_string(i),
+      proof: ~LEAN"""
+      exact DecimalLaws.to_string_integer i requires
+      """
+
+    law new_integer_string(i),
+      requires: is_integer(i) and abs(i) < max_coef(),
+      ensures: Decimal.new(Integer.to_string(i)) == Decimal.new(i),
+      proof: ~LEAN"""
+      exact DecimalLaws.new_integer_string i requires
+      """
+
+    law cast_integer(i),
+      requires: is_integer(i),
+      ensures:
+        Decimal.cast(i) == if(abs(i) < max_coef(), do: {:ok, Decimal.new(i)}, else: :error),
+      proof: ~LEAN"""
+      exact DecimalLaws.cast_integer i requires
+      """
+
+    law cast_decimal(x),
+      requires: finite?(x),
+      ensures:
+        Decimal.cast(decimal(x)) ==
+          if(elem(x, 1) < max_coef() and abs(elem(x, 2)) <= 6144,
+            do: {:ok, decimal(x)},
+            else: :error
+          ),
+      proof: ~LEAN"""
+      exact DecimalLaws.cast_decimal x requires
       """
   end
 
