@@ -22,7 +22,7 @@ theorem dg_len_le (m k : Nat) (hk : 1 ≤ k) (h : m < 10 ^ k) : (dg m).length �
     · exact h'
 
 theorem check_code (s : Int) (c : Nat) (e : Int) (hc : c < 10 ^ 34) (he : -6144 ≤ e ∧ e ≤ 6144) :
-    Elixir.Decimal.«check_to_string_max_digits!/3» (dec s c e) (.atom "scientific") (.integer 6178) =
+    Elixir.Decimal.«check_to_string_max_digits!/3» (dec s c e) (.atom "scientific") (.integer 6179) =
       .ok (.atom "nil") := by
   have L1 := dg_len_pos c
   have L2 : (dg c).length ≤ 34 := dg_len_le c 34 (by decide) hc

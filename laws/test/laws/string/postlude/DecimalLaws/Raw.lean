@@ -18,7 +18,7 @@ namespace DecimalLaws
 def rbody (c : Nat) (e : Int) : List UInt8 := dg c ++ (if e = 0 then [] else 69 :: itb e)
 
 theorem check_raw_code (s : Int) (c : Nat) (e : Int) (hc : c < 10 ^ 34) (he : -6144 ≤ e ∧ e ≤ 6144) :
-    Elixir.Decimal.«check_to_string_max_digits!/3» (dec s c e) (.atom "raw") (.integer 6178) =
+    Elixir.Decimal.«check_to_string_max_digits!/3» (dec s c e) (.atom "raw") (.integer 6179) =
       .ok (.atom "nil") := by
   have L2 : (dg c).length ≤ 34 := dg_len_le c 34 (by decide) hc
   have L3 : (dg e.natAbs).length ≤ 4 := dg_len_le _ 4 (by decide) (by omega)

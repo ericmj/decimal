@@ -123,19 +123,7 @@ theorem rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (A : 
     rw [exact_rem_gen, show (e1 - min e1 e2).toNat = p by omega, show (e2 - min e1 e2).toNat = q by omega, cast]
     exact ctx4_rem D' t1 _ _ hR (by omega) (by omega) G
   split
-  · split
-    · rename_i heq; simp at heq; omega
-    split
-    · rename_i heq; simp at heq; omega
-    rename_i heq _ _ _ _
-    have a0 : A = 0 := by simp at heq; omega
-    have z : A * 10 ^ p / (B * 10 ^ q) = 0 := by subst a0; simp
-    by_cases hs : s1 = s2 <;>
-      simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
-        rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
-      apply writes_ctx_get <;> intro G <;>
-      simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
-      exact ctx4_rem D' _ A e1 hA l1 u1 G
+  · rename_i heq; simp at heq; omega
   · split
     · rename_i heq; simp at heq; omega
     by_cases z : A * 10 ^ p / (B * 10 ^ q) = 0

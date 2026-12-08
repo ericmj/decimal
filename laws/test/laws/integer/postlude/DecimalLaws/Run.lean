@@ -85,6 +85,7 @@ theorem rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : 
   dsimp only [Dispatcher.step]
   ctx_maps
   split
+  all_goals (try (rename_i heq; simp at heq; omega))
   all_goals (try (split; · rename_i heq; simp at heq; omega))
   all_goals (try (split; · rename_i heq; simp at heq; omega))
   all_goals

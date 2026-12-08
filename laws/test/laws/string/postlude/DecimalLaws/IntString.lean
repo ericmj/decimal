@@ -179,7 +179,7 @@ theorem integer_to_decimal_binary_nat (c : Nat) :
 
 theorem check_integer_code (s : Int) (c : Nat) (ty : String) (hty : ty = "scientific" ∨ ty = "normal")
     (hc : c < 10 ^ 6178) :
-    Elixir.Decimal.«check_to_string_max_digits!/3» (newI s c) (.atom ty) (.integer 6178) = .ok (.atom "nil") := by
+    Elixir.Decimal.«check_to_string_max_digits!/3» (newI s c) (.atom ty) (.integer 6179) = .ok (.atom "nil") := by
   have L2 : (dg c).length ≤ 6178 := dg_len_le c 6178 (by decide) hc
   rcases hty with rfl | rfl <;>
   · simp [Elixir.Decimal.«check_to_string_max_digits!/3», Elixir.Decimal.«to_string_digit_count/2»,

@@ -122,7 +122,7 @@ theorem intdiv_spec (s : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : Int) < 10 
     simp only [Lynx.Except.ok_bind, Erlang.erlang.«*/2_integers», e]
     rw [Erlang.erlang.«div/2_nonneg» _ _ (Int.mul_nonneg (by omega) (Int.le_of_lt hp))
       (Int.ne_of_gt (Int.mul_pos (by omega) hp)), scale_ediv, pow10_eq 34 34 rfl]
-    simp (disch := omega) only [Lynx.Except.ok_bind, Erlang.erlang.«>/2_integers», ite_f, Term.«false»]
+    simp (disch := omega) only [Lynx.Except.ok_bind, Erlang.erlang.«>=/2_integers», ite_f, Term.«false»]
   · simp only [A, ↓reduceIte, Lynx.Except.ok_bind, Erlang.erlang.«-/2_integers», Erlang.erlang.«+/2_integers»,
       Erlang.erlang.«=</2_integers», Erlang.erlang.«>/2_integers»]
     simp (disch := omega) only [ite_f, Term.«false»]
@@ -130,6 +130,6 @@ theorem intdiv_spec (s : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : Int) < 10 
     simp only [Lynx.Except.ok_bind, Erlang.erlang.«*/2_integers»]
     rw [Erlang.erlang.«div/2_nonneg» _ _ (Int.mul_nonneg (by omega) (Int.le_of_lt hp))
       (Int.ne_of_gt (Int.mul_pos (by omega) hp)), scale_ediv, pow10_eq 34 34 rfl]
-    simp (disch := omega) only [Lynx.Except.ok_bind, Erlang.erlang.«>/2_integers», ite_f, Term.«false»]
+    simp (disch := omega) only [Lynx.Except.ok_bind, Erlang.erlang.«>=/2_integers», ite_f, Term.«false»]
 
 end DecimalLaws
