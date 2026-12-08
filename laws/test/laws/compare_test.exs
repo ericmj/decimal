@@ -138,6 +138,20 @@ defmodule Decimal.CompareLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.compare_threshold x y t requires
       """
+
+    law max_commutative(x, y),
+      requires: representable?(x) and representable?(y),
+      ensures: Decimal.max(decimal(x), decimal(y)) == Decimal.max(decimal(y), decimal(x)),
+      proof: ~LEAN"""
+      exact DecimalLaws.max_commutative x y requires
+      """
+
+    law min_commutative(x, y),
+      requires: representable?(x) and representable?(y),
+      ensures: Decimal.min(decimal(x), decimal(y)) == Decimal.min(decimal(y), decimal(x)),
+      proof: ~LEAN"""
+      exact DecimalLaws.min_commutative x y requires
+      """
   end
 
   def opposite(:lt), do: :gt
