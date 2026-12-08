@@ -8,8 +8,8 @@ public import DecimalLaws.New
 `new/1` on an integer builds the struct `newI` with exponent zero, which equals `dec` with the
 fields in another order. `parse/1` reads the text of an integer below `10 ^ 34` back as that
 decimal, and `cast/1` keeps an integer or a finite decimal exactly when its coefficient has at
-most 34 digits and its exponent is at most 6144 in absolute value. That proves the
-`new_integer_string`, `cast_integer` and `cast_decimal` laws.
+most 34 digits and its exponent is at most 6144 in absolute value. `new/3` builds `dec` from its
+fields. That proves the `new_integer_string`, `cast_integer`, `cast_decimal` and `new_fields` laws.
 -/
 
 open Lynx Lynx.Conversions
@@ -166,5 +166,17 @@ theorem cast_decimal (x : Term) (requires : «cast_decimal:requires/1» x = .ok 
     · have h2 : ¬ (e.natAbs : Int) ≤ 6144 := by omega
       simp [hc, h1, h2, Erlang.erlang.«abs/1», Erlang.erlang.«element/2»]
     · simp [hc, h1, Erlang.erlang.«abs/1», Erlang.erlang.«element/2»]
+
+/-- `new/3` builds `dec` from a sign, a natural coefficient and an integer exponent. -/
+theorem new_fields_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e : Int) :
+    Elixir.Decimal.«new/3» (.integer s) (.integer c) (.integer e) = .ok (dec s c e) := by
+  rcases hs with rfl | rfl <;> simp [Elixir.Decimal.«new/3», Term.isMember]
+
+open Elixir.Decimal.StringLawsTest in
+theorem new_fields (x : Term) (requires : «new_fields:requires/1» x = .ok Term.true) :
+    «new_fields:ensures/1» x = .ok Term.true := by
+  obtain ⟨s, c, e, hs, rfl⟩ := finite_spec requires
+  simp only [«new_fields:ensures/1», Erlang.erlang.«element/2»]
+  simp [new_fields_code s hs c e, decimal_tuple]
 
 end DecimalLaws
