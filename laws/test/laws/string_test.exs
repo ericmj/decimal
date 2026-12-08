@@ -37,5 +37,93 @@ defmodule Decimal.StringLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.parse_to_string_normal x requires
       """
+
+    law parse_well_formed(sign, int, dot, frac, exp, rest),
+      requires: syntax?(sign, int, dot, frac, exp, rest) and within_limits?(int, frac, exp),
+      ensures:
+        Decimal.parse(text(sign, int, dot, frac, exp, rest)) ==
+          {expected(sign, int, frac, exp), rest},
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_well_formed sign int dot frac exp rest requires
+      """
+
+    law parse_too_many_digits(sign, int, frac, exp, rest),
+      requires:
+        syntax?(sign, int, true, frac, exp, rest) and frac != "" and
+          significant(int <> frac) > 34,
+      ensures: Decimal.parse(text(sign, int, true, frac, exp, rest)) == :error,
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_too_many_digits sign int frac exp rest requires
+      """
+
+    law parse_exponent_too_large(sign, int, dot, frac, exp, rest),
+      requires:
+        syntax?(sign, int, dot, frac, exp, rest) and significant(int <> frac) <= 34 and
+          abs(exponent(exp) - byte_size(frac)) > 6144,
+      ensures: Decimal.parse(text(sign, int, dot, frac, exp, rest)) == :error,
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_exponent_too_large sign int dot frac exp rest requires
+      """
+
+    law new_to_string(x),
+      requires: finite?(x) and elem(x, 1) < max_coef() and abs(elem(x, 2)) <= 6144,
+      ensures: Decimal.new(Decimal.to_string(decimal(x))) == decimal(x),
+      proof: ~LEAN"""
+      exact DecimalLaws.new_to_string x requires
+      """
   end
+
+  # The text of a number: an optional sign, integer digits, an optional point
+  # and fraction digits, an optional exponent `{marker, sign, digits}`, and the
+  # rest of the input.
+  def text(sign, int, dot, frac, exp, rest),
+    do: sign <> int <> if(dot, do: ".", else: "") <> frac <> exponent_text(exp) <> rest
+
+  # The text parse/1 reads as a number: some digit, a fraction only after a
+  # point, and a rest that can't continue the number.
+  def syntax?(sign, int, dot, frac, exp, rest),
+    do:
+      sign in ["", "+", "-"] and digits?(int) and is_boolean(dot) and digits?(frac) and
+        (dot or frac == "") and int <> frac != "" and exponent?(exp) and rest?(rest)
+
+  # The default limits: at most 34 significant digits and an exponent of at
+  # most 6144 in absolute value.
+  def within_limits?(int, frac, exp),
+    do: significant(int <> frac) <= 34 and abs(exponent(exp) - byte_size(frac)) <= 6144
+
+  def expected(sign, int, frac, exp) do
+    %Decimal{
+      sign: if(sign == "-", do: -1, else: 1),
+      coef: value(int <> frac, 0),
+      exp: exponent(exp) - byte_size(frac)
+    }
+  end
+
+  def digits?(<<>>), do: true
+  def digits?(<<digit, rest::binary>>) when digit in ?0..?9, do: digits?(rest)
+  def digits?(_), do: false
+
+  def value(<<>>, acc), do: acc
+  def value(<<digit, rest::binary>>, acc), do: value(rest, acc * 10 + digit - ?0)
+
+  def significant(<<?0, rest::binary>>), do: significant(rest)
+  def significant(digits), do: byte_size(digits)
+
+  def exponent(nil), do: 0
+  def exponent({_marker, "-", digits}), do: -value(digits, 0)
+  def exponent({_marker, _sign, digits}), do: value(digits, 0)
+
+  def exponent_text(nil), do: ""
+  def exponent_text({marker, sign, digits}), do: marker <> sign <> digits
+
+  def exponent?(nil), do: true
+
+  def exponent?({marker, sign, digits}),
+    do: marker in ["e", "E"] and sign in ["", "+", "-"] and digits?(digits) and digits != ""
+
+  def exponent?(_), do: false
+
+  def rest?(<<>>), do: true
+  def rest?(<<byte, _::binary>>), do: byte not in ?0..?9 and byte not in [?., ?e, ?E]
+  def rest?(_), do: false
 end
