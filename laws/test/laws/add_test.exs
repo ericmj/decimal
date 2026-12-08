@@ -21,6 +21,7 @@ defmodule Decimal.AddLawsTest do
       "shared/representable",
       "shared/pow10",
       "shared/rounded",
+      "shared/add",
       "add/postlude"
     ]
 
@@ -62,6 +63,19 @@ defmodule Decimal.AddLawsTest do
       ensures: Decimal.sub(decimal(x), decimal(x)) == decimal({1, 0, elem(x, 2)}),
       proof: ~LEAN"""
       exact DecimalLaws.sub_self x requires
+      """
+
+    law add_associative(x, y, z),
+      requires:
+        finite?(x) and finite?(y) and finite?(z) and elem(x, 2) == elem(y, 2) and
+          elem(y, 2) == elem(z, 2) and sum(x, y) != :zero and sum(y, z) != :zero and
+          representable?(sum(x, y)) and representable?(sum(y, z)) and
+          representable?(sum(sum(x, y), z)),
+      ensures:
+        Decimal.add(Decimal.add(decimal(x), decimal(y)), decimal(z)) ==
+          Decimal.add(decimal(x), Decimal.add(decimal(y), decimal(z))),
+      proof: ~LEAN"""
+      exact DecimalLaws.add_associative x y z requires
       """
   end
 

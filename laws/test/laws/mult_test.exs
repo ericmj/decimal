@@ -22,6 +22,7 @@ defmodule Decimal.MultLawsTest do
       "shared/representable",
       "shared/pow10",
       "shared/rounded",
+      "shared/mult",
       "mult/postlude"
     ]
 
@@ -46,6 +47,17 @@ defmodule Decimal.MultLawsTest do
       ensures: Decimal.mult(decimal(x), decimal(y)) == decimal(rounded(product(x, y))),
       proof: ~LEAN"""
       exact DecimalLaws.mult_rounded x y requires
+      """
+
+    law mult_associative(x, y, z),
+      requires:
+        finite?(x) and finite?(y) and finite?(z) and representable?(product(x, y)) and
+          representable?(product(y, z)) and representable?(product(product(x, y), z)),
+      ensures:
+        Decimal.mult(Decimal.mult(decimal(x), decimal(y)), decimal(z)) ==
+          Decimal.mult(decimal(x), Decimal.mult(decimal(y), decimal(z))),
+      proof: ~LEAN"""
+      exact DecimalLaws.mult_associative x y z requires
       """
   end
 
