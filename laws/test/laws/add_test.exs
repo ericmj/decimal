@@ -21,6 +21,8 @@ defmodule Decimal.AddLawsTest do
       "shared/representable",
       "shared/pow10",
       "shared/rounded",
+      "shared/context1",
+      "shared/negate",
       "shared/add",
       "add/postlude"
     ]
@@ -76,6 +78,27 @@ defmodule Decimal.AddLawsTest do
           Decimal.add(decimal(x), Decimal.add(decimal(y), decimal(z))),
       proof: ~LEAN"""
       exact DecimalLaws.add_associative x y z requires
+      """
+
+    law add_negate(x, y),
+      requires:
+        finite?(x) and finite?(y) and exact_sum(x, y) != :zero and
+          normal?(rounded(exact_sum(x, y))),
+      ensures:
+        Decimal.add(decimal(negated(x)), decimal(negated(y))) ==
+          Decimal.negate(Decimal.add(decimal(x), decimal(y))),
+      proof: ~LEAN"""
+      exact DecimalLaws.add_negate x y requires
+      """
+
+    law sub_anticommutative(x, y),
+      requires:
+        finite?(x) and finite?(y) and exact_sum(x, negated(y)) != :zero and
+          normal?(rounded(exact_sum(x, negated(y)))),
+      ensures:
+        Decimal.sub(decimal(y), decimal(x)) == Decimal.negate(Decimal.sub(decimal(x), decimal(y))),
+      proof: ~LEAN"""
+      exact DecimalLaws.sub_anticommutative x y requires
       """
   end
 

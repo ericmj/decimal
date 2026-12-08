@@ -8,6 +8,7 @@ public import Erlang.program
 public import DecimalLaws.Add
 public import DecimalLaws.Finite
 public import DecimalLaws.Representable
+public import DecimalLaws.Negate
 public import DecimalLaws.AddRounded
 
 @[expose] public section
@@ -142,10 +143,6 @@ theorem add_rounded (x y : Term) (requires : «add_rounded:requires/2» x y = .o
   simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
   exact writes_ok _
 
-theorem update_sign_dec (s c e s' : Int) :
-    Erlang.maps.«update/3» (.atom "sign") (.integer s') (dec s c e) = .ok (dec s' c e) := by
-  simp [Erlang.maps.«update/3», Term.mapPut, dec]
-
 theorem sub_code (n : Nat) (s1 c1 e1 s2 c2 e2 : Int) :
     Elixir.Decimal.«sub/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec s1 c1 e1) (dec s2 c2 e2) =
       Elixir.Decimal.«add/2» (Dispatcher.ofTable Erlang.program.fun_table n) (dec s1 c1 e1) (dec (-s2) c2 e2) := by
@@ -260,6 +257,121 @@ theorem add_associative (x y z : Term) (requires : «add_associative:requires/3�
   apply writes_bind R1
   apply writes_bind R2
   rw [sgn_mul_natAbs, sgn_mul_natAbs, Int.add_assoc]
+  simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
+  exact writes_ok _
+
+theorem sgn_neg (v : Int) (h : v ≠ 0) : sgn (-v) = -sgn v := by
+  unfold sgn; split <;> split <;> omega
+
+theorem exactX_neg (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int) :
+    exactX (-s1) c1 e1 (-s2) c2 e2 = -exactX s1 c1 e1 s2 c2 e2 := by
+  unfold exactX
+  simp only [Int.neg_mul, Int.neg_add]
+
+theorem exactX_swap_neg (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int) :
+    exactX s2 c2 e2 (-s1) c1 e1 = -exactX s1 c1 e1 (-s2) c2 e2 := by
+  unfold exactX
+  rw [Int.min_comm e2 e1]
+  simp only [Int.neg_mul, Int.neg_add, Int.neg_neg]
+  rw [Int.add_comm]
+
+/-- `add/2` of two finite decimals whose exact sum is nonzero returns `rounded/1` of
+that sum when its exponent is representable. -/
+theorem add_round_writes (n : Nat) (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int)
+    (hs1 : s1 = 1 ∨ s1 = -1) (hs2 : s2 = 1 ∨ s2 = -1) (hX : exactX s1 c1 e1 s2 c2 e2 ≠ 0)
+    (lo : -6176 ≤ (rnd (sgn (exactX s1 c1 e1 s2 c2 e2)) (exactX s1 c1 e1 s2 c2 e2).natAbs (min e1 e2)).2.2)
+    (hi : (rnd (sgn (exactX s1 c1 e1 s2 c2 e2)) (exactX s1 c1 e1 s2 c2 e2).natAbs (min e1 e2)).2.2 ≤ 6111) :
+    Writes (Elixir.Decimal.«add/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec s1 c1 e1)
+      (dec s2 c2 e2)) (decR (rnd (sgn (exactX s1 c1 e1 s2 c2 e2)) (exactX s1 c1 e1 s2 c2 e2).natAbs (min e1 e2))) := by
+  obtain ⟨nz, h35, heq⟩ := addM_round s1 c1 e1 s2 c2 e2 hs1 hs2 hX
+  rw [← heq] at lo hi
+  have w := add_writes _ _ (ofTable_inner Erlang.program.fun_table n) s1 c1 e1 s2 c2 e2 _ (fun G =>
+    ctx4_rounded (Dispatcher.ofTable Erlang.program.fun_table n) _ _ _ _ nz h35 lo hi G)
+  rw [heq] at w
+  exact w
+
+theorem add_negate (x y : Term) (requires : «add_negate:requires/2» x y = .ok Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «add_negate:ensures/2» Erlang.program.fun_table depth x y) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  simp only [«add_negate:requires/2», Term.true, Lynx.Except.andAlso_eq_true] at requires
+  obtain ⟨⟨⟨fx, fy⟩, hz⟩, hn⟩ := requires
+  obtain ⟨s1, c1, e1, hs1, rfl⟩ := finite_spec fx
+  obtain ⟨s2, c2, e2, hs2, rfl⟩ := finite_spec fy
+  have hX : exactX s1 c1 e1 s2 c2 e2 ≠ 0 := by
+    intro h0
+    simp only [exact_sum_tuple, h0, ite_true, Lynx.Except.ok_bind] at hz
+    simp [ne_atoms, boolT] at hz
+  simp only [exact_sum_tuple, hX, ite_false, Lynx.Except.ok_bind, rounded_spec] at hn
+  obtain ⟨s, c, e, -, r1, r2, r3, -, he⟩ := normal_spec hn
+  simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.integer.injEq, and_true,
+    Int.natCast_inj] at he
+  obtain ⟨-, rfl, rfl⟩ := he
+  have hX' : exactX (-s1) c1 e1 (-s2) c2 e2 ≠ 0 := by rw [exactX_neg]; omega
+  have snd : (rnd (sgn (exactX (-s1) c1 e1 (-s2) c2 e2)) (exactX (-s1) c1 e1 (-s2) c2 e2).natAbs (min e1 e2)).2 =
+      (rnd (sgn (exactX s1 c1 e1 s2 c2 e2)) (exactX s1 c1 e1 s2 c2 e2).natAbs (min e1 e2)).2 := by
+    rw [exactX_neg, Int.natAbs_neg]
+    exact rnd_snd _ _ _ _
+  have fst : (rnd (sgn (exactX (-s1) c1 e1 (-s2) c2 e2)) (exactX (-s1) c1 e1 (-s2) c2 e2).natAbs (min e1 e2)).1 =
+      -(rnd (sgn (exactX s1 c1 e1 s2 c2 e2)) (exactX s1 c1 e1 s2 c2 e2).natAbs (min e1 e2)).1 := by
+    rw [rnd_fst, rnd_fst, exactX_neg, sgn_neg _ hX]
+  refine ⟨1, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
+  have w1 := add_round_writes n (-s1) c1 e1 (-s2) c2 e2 (by omega) (by omega) hX' (by rw [snd]; exact r2)
+    (by rw [snd]; exact r3)
+  have w2 := add_round_writes n s1 c1 e1 s2 c2 e2 hs1 hs2 hX r2 r3
+  have w3 := negate_writes n (rnd (sgn (exactX s1 c1 e1 s2 c2 e2)) (exactX s1 c1 e1 s2 c2 e2).natAbs (min e1 e2)).1
+    _ _ r1 r2 r3
+  apply seq_writes
+  simp only [Lynx.apply_eq, «add_negate:ensures/2», negated_tuple, decimal_tuple, ofExcept_ok_bind]
+  apply writes_bind w1
+  apply writes_bind w2
+  apply writes_bind w3
+  show Writes (Result.ofExcept (Erlang.erlang.«==/2» (dec _ _ _) _)) _
+  rw [fst, snd]
+  simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
+  exact writes_ok _
+
+theorem sub_anticommutative (x y : Term) (requires : «sub_anticommutative:requires/2» x y = .ok Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «sub_anticommutative:ensures/2» Erlang.program.fun_table depth x y) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  simp only [«sub_anticommutative:requires/2», Term.true, Lynx.Except.andAlso_eq_true] at requires
+  obtain ⟨⟨⟨fx, fy⟩, hz⟩, hn⟩ := requires
+  obtain ⟨s1, c1, e1, hs1, rfl⟩ := finite_spec fx
+  obtain ⟨s2, c2, e2, hs2, rfl⟩ := finite_spec fy
+  simp only [negated_tuple, Lynx.Except.ok_bind] at hz hn
+  have hX : exactX s1 c1 e1 (-s2) c2 e2 ≠ 0 := by
+    intro h0
+    simp only [exact_sum_tuple, h0, ite_true, Lynx.Except.ok_bind] at hz
+    simp [ne_atoms, boolT] at hz
+  simp only [exact_sum_tuple, hX, ite_false, Lynx.Except.ok_bind, rounded_spec] at hn
+  obtain ⟨s, c, e, -, r1, r2, r3, -, he⟩ := normal_spec hn
+  simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.integer.injEq, and_true,
+    Int.natCast_inj] at he
+  obtain ⟨-, rfl, rfl⟩ := he
+  have hX' : exactX s2 c2 e2 (-s1) c1 e1 ≠ 0 := by rw [exactX_swap_neg]; omega
+  have snd : (rnd (sgn (exactX s2 c2 e2 (-s1) c1 e1)) (exactX s2 c2 e2 (-s1) c1 e1).natAbs (min e2 e1)).2 =
+      (rnd (sgn (exactX s1 c1 e1 (-s2) c2 e2)) (exactX s1 c1 e1 (-s2) c2 e2).natAbs (min e1 e2)).2 := by
+    rw [exactX_swap_neg, Int.natAbs_neg, Int.min_comm e2 e1]
+    exact rnd_snd _ _ _ _
+  have fst : (rnd (sgn (exactX s2 c2 e2 (-s1) c1 e1)) (exactX s2 c2 e2 (-s1) c1 e1).natAbs (min e2 e1)).1 =
+      -(rnd (sgn (exactX s1 c1 e1 (-s2) c2 e2)) (exactX s1 c1 e1 (-s2) c2 e2).natAbs (min e1 e2)).1 := by
+    rw [rnd_fst, rnd_fst, exactX_swap_neg, sgn_neg _ hX]
+  refine ⟨2, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 + 1 := ⟨depth - 2, by omega⟩
+  have w1 := add_round_writes n s2 c2 e2 (-s1) c1 e1 hs2 (by omega) hX' (by rw [snd]; exact r2)
+    (by rw [snd]; exact r3)
+  have w2 := add_round_writes n s1 c1 e1 (-s2) c2 e2 hs1 (by omega) hX r2 r3
+  have w3 := negate_writes (n + 1)
+    (rnd (sgn (exactX s1 c1 e1 (-s2) c2 e2)) (exactX s1 c1 e1 (-s2) c2 e2).natAbs (min e1 e2)).1 _ _ r1 r2 r3
+  apply seq_writes
+  simp only [Lynx.apply_eq, «sub_anticommutative:ensures/2», decimal_tuple, ofExcept_ok_bind, sub_code]
+  apply writes_bind w1
+  apply writes_bind w2
+  apply writes_bind w3
+  show Writes (Result.ofExcept (Erlang.erlang.«==/2» (dec _ _ _) _)) _
+  rw [fst, snd]
   simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
   exact writes_ok _
 

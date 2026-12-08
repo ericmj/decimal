@@ -8,6 +8,7 @@ public import DecimalLaws.MultCode
 public import DecimalLaws.Finite
 public import DecimalLaws.Representable
 public import DecimalLaws.Rounded
+public import DecimalLaws.Negate
 
 @[expose] public section
 
@@ -142,6 +143,59 @@ theorem mult_associative (x y z : Term)
   apply writes_bind R1
   apply writes_bind R2
   rw [Int.mul_assoc, Nat.mul_assoc, Int.add_assoc]
+  simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
+  exact writes_ok _
+
+/-- `mult/2` of two finite nonzero decimals returns `rounded/1` of the exact
+product when its exponent is representable. -/
+theorem mult_round_writes (n : Nat) (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int)
+    (hs1 : s1 = 1 ∨ s1 = -1) (hs2 : s2 = 1 ∨ s2 = -1) (z1 : c1 ≠ 0) (z2 : c2 ≠ 0)
+    (lo : -6176 ≤ (rnd (s1 * s2) (c1 * c2) (e1 + e2)).2.2) (hi : (rnd (s1 * s2) (c1 * c2) (e1 + e2)).2.2 ≤ 6111) :
+    Writes («mult/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec s1 c1 e1) (dec s2 c2 e2))
+      (decR (rnd (s1 * s2) (c1 * c2) (e1 + e2))) := by
+  rw [mult_code, ← mult_sign s1 s2 hs1 hs2]
+  exact context1_writes4 _ _ _ (fun G => ctx4_rounded (Dispatcher.ofTable Erlang.program.fun_table n) (s1 * s2)
+    (c1 * c2) (e1 + e2) false (Nat.mul_ne_zero z1 z2) (fun h => by cases h) lo hi G)
+
+open Elixir.Decimal.MultLawsTest in
+theorem negated_tuple (s c e : Int) :
+    «negated/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok (.tuple #[.integer (-s), .integer c, .integer e]) :=
+  by simp [«negated/1»]
+
+open Elixir.Decimal.MultLawsTest in
+theorem mult_negate (x y : Term)
+    (requires : «mult_negate:requires/2» x y = Except.ok Lynx.Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «mult_negate:ensures/2» Erlang.program.fun_table depth x y) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  simp only [«mult_negate:requires/2», Term.«true», Lynx.Except.andAlso_eq_true] at requires
+  obtain ⟨⟨⟨⟨hx, hy⟩, h1⟩, h2⟩, hn⟩ := requires
+  obtain ⟨s1, c1, e1, hs1, rfl⟩ := finite_spec hx
+  obtain ⟨s2, c2, e2, hs2, rfl⟩ := finite_spec hy
+  simp only [Erlang.erlang.«element/2»] at h1 h2
+  have z1 : c1 ≠ 0 := by intro h; subst h; simp at h1
+  have z2 : c2 ≠ 0 := by intro h; subst h; simp at h2
+  rw [product_tuple, Lynx.Except.ok_bind, ← Int.natCast_mul, rounded_spec, Lynx.Except.ok_bind] at hn
+  obtain ⟨s, c, e, -, r1, r2, r3, -, he⟩ := normal_spec hn
+  simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.integer.injEq, and_true,
+    Int.natCast_inj] at he
+  obtain ⟨-, rfl, rfl⟩ := he
+  have snd : (rnd (-s1 * s2) (c1 * c2) (e1 + e2)).2 = (rnd (s1 * s2) (c1 * c2) (e1 + e2)).2 := rnd_snd _ _ _ _
+  have fst : (rnd (-s1 * s2) (c1 * c2) (e1 + e2)).1 = -(rnd (s1 * s2) (c1 * c2) (e1 + e2)).1 := by
+    rw [rnd_fst, rnd_fst, Int.neg_mul]
+  refine ⟨1, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
+  have w1 := mult_round_writes n (-s1) c1 e1 s2 c2 e2 (by omega) hs2 z1 z2 (by rw [snd]; exact r2)
+    (by rw [snd]; exact r3)
+  have w2 := mult_round_writes n s1 c1 e1 s2 c2 e2 hs1 hs2 z1 z2 r2 r3
+  have w3 := negate_writes n (rnd (s1 * s2) (c1 * c2) (e1 + e2)).1 _ _ r1 r2 r3
+  apply seq_writes
+  simp only [Lynx.apply_eq, «mult_negate:ensures/2», negated_tuple, decimal_tuple, ofExcept_ok_bind]
+  apply writes_bind w1
+  apply writes_bind w2
+  apply writes_bind w3
+  show Writes (Result.ofExcept (Erlang.erlang.«==/2» (dec _ _ _) _)) _
+  rw [fst, snd]
   simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
   exact writes_ok _
 
