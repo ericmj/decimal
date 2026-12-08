@@ -57,6 +57,13 @@
   string after "inf", as it does for shorter strings:
   `{Decimal.new("Infinity"), ",1.5,2.0"}`.
 
+* Fix `Decimal.normalize/1` returning trailing zeros when rounding to the
+  context's precision ended the coefficient in zeros (e.g.
+  `Decimal.normalize(Decimal.new(Integer.pow(10, 35) - 1))` returned
+  `1.000000000000000000000000000000000E+35` with the default context, and
+  normalizing that again returned `1E+35`). The rounded result is now
+  stripped too, and one that rounds to zero gets exponent 0.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
