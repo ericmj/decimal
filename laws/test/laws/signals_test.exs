@@ -1,0 +1,155 @@
+defmodule Decimal.SignalsLawsTest do
+  use ExUnit.Case, async: true
+  use Lynx.Case
+
+  import DecimalLaws
+
+  # Lean checks the laws of the group for longer than ExUnit's default timeout.
+  @moduletag timeout: 1_800_000
+
+  @modes [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up]
+
+  laws "signals" do
+    cutoffs()
+    termination_suffix &Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    termination_suffix &Decimal.strip_trailing_zeros_one/2, ~LEAN"partial_fixpoint"
+    termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &DecimalLaws.digits/1, ~LEAN"partial_fixpoint"
+    termination_suffix &:lists.mergel/2, ~LEAN"partial_fixpoint", recur: true
+
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/finite",
+      "shared/pow10",
+      "shared/representable",
+      "shared/context_any",
+      "signals/postlude"
+    ]
+
+    law invalid_add_infinities(s),
+      requires: s in [1, -1],
+      ensures:
+        untrapped(fn -> Decimal.add(infinity(s), infinity(-s)) end) ==
+          {nan(1), [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.invalid_add_infinities s requires
+      """
+
+    law division_by_zero(x, e),
+      requires: finite?(x) and elem(x, 1) != 0 and is_integer(e),
+      ensures:
+        untrapped(fn -> Decimal.div(decimal(x), zero(e)) end) ==
+          {infinity(elem(x, 0)), [:division_by_zero]},
+      proof: ~LEAN"""
+      exact DecimalLaws.division_by_zero x e requires
+      """
+
+    law div_int_by_zero(x, e),
+      requires: finite?(x) and elem(x, 1) != 0 and is_integer(e),
+      ensures:
+        untrapped(fn -> Decimal.div_int(decimal(x), zero(e)) end) ==
+          {infinity(elem(x, 0)), [:division_by_zero]},
+      proof: ~LEAN"""
+      exact DecimalLaws.div_int_by_zero x e requires
+      """
+
+    law invalid_zero_by_zero(e1, e2),
+      requires: is_integer(e1) and is_integer(e2),
+      ensures:
+        untrapped(fn -> Decimal.div(zero(e1), zero(e2)) end) == {nan(1), [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.invalid_zero_by_zero e1 e2 requires
+      """
+
+    law invalid_zero_times_infinity(s, e),
+      requires: s in [1, -1] and is_integer(e),
+      ensures:
+        untrapped(fn -> Decimal.mult(zero(e), infinity(s)) end) == {nan(1), [:invalid_operation]} and
+          untrapped(fn -> Decimal.mult(infinity(s), zero(e)) end) ==
+            {nan(1), [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.invalid_zero_times_infinity s e requires
+      """
+
+    law invalid_round_infinity(s, n, mode),
+      requires: s in [1, -1] and is_integer(n) and mode in @modes,
+      ensures:
+        untrapped(fn -> Decimal.round(infinity(s), n, mode) end) == {nan(1), [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.invalid_round_infinity s n mode requires
+      """
+
+    law add_flags(x, y),
+      requires:
+        finite?(x) and finite?(y) and exact_sum(x, y) != :zero and
+          adjusted(exact_sum(x, y)) >= -6143 and normal?(rounded(exact_sum(x, y))),
+      ensures:
+        flags_after(fn -> Decimal.add(decimal(x), decimal(y)) end) ==
+          expected_flags(exact_sum(x, y)),
+      proof: ~LEAN"""
+      exact DecimalLaws.add_flags x y requires
+      """
+
+    law mult_flags(x, y),
+      requires:
+        finite?(x) and finite?(y) and elem(x, 1) != 0 and elem(y, 1) != 0 and
+          adjusted(product(x, y)) >= -6143 and normal?(rounded(product(x, y))),
+      ensures:
+        flags_after(fn -> Decimal.mult(decimal(x), decimal(y)) end) ==
+          expected_flags(product(x, y)),
+      proof: ~LEAN"""
+      exact DecimalLaws.mult_flags x y requires
+      """
+  end
+
+  def nan(sign), do: %Decimal{sign: sign, coef: :NaN}
+  def infinity(sign), do: %Decimal{sign: sign, coef: :inf}
+  def zero(exp), do: %Decimal{sign: 1, coef: 0, exp: exp}
+
+  # The result of the function with no trap enabled, and the context flags it
+  # leaves, sorted.
+  def untrapped(fun) do
+    Decimal.Context.with(%Decimal.Context{traps: []}, fn ->
+      result = fun.()
+      {result, :lists.sort(Decimal.Context.get().flags)}
+    end)
+  end
+
+  # The context flags after running the function, sorted.
+  def flags_after(fun) do
+    fun.()
+    :lists.sort(Decimal.Context.get().flags)
+  end
+
+  # The adjusted exponent: the exponent of the most significant digit.
+  def adjusted({_sign, coef, exp}), do: exp + digits(coef) - 1
+
+  # Rounding to 34 digits signals :rounded when it drops digits, and
+  # :inexact too when a dropped digit isn't zero.
+  def expected_flags({_sign, coef, _exp}) do
+    case digits(coef) - 34 do
+      drop when drop > 0 ->
+        if rem(coef, pow10(drop)) == 0, do: [:rounded], else: [:inexact, :rounded]
+
+      _ ->
+        []
+    end
+  end
+
+  # The exact sum of two decimals at the smaller of their exponents, or
+  # `:zero`.
+  def exact_sum({sign1, coef1, exp1}, {sign2, coef2, exp2}) do
+    exp = min(exp1, exp2)
+
+    case sign1 * coef1 * pow10(exp1 - exp) + sign2 * coef2 * pow10(exp2 - exp) do
+      0 -> :zero
+      value when value < 0 -> {-1, -value, exp}
+      value -> {1, value, exp}
+    end
+  end
+
+  def product({sign1, coef1, exp1}, {sign2, coef2, exp2}),
+    do: {sign1 * sign2, coef1 * coef2, exp1 + exp2}
+end
