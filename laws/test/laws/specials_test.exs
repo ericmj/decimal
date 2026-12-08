@@ -9,6 +9,7 @@ defmodule Decimal.SpecialsLawsTest do
 
   laws "specials" do
     cutoffs()
+    termination_suffix &Decimal.trailing_zeros_at_least?/2, ~LEAN"partial_fixpoint"
     termination_suffix &Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
     termination_suffix &Decimal.strip_trailing_zeros_one/2, ~LEAN"partial_fixpoint"
 
@@ -82,6 +83,45 @@ defmodule Decimal.SpecialsLawsTest do
           Decimal.compare(decimal(x), infinity(-1)) == :gt,
       proof: ~LEAN"""
       exact DecimalLaws.infinity_compare x requires
+      """
+
+    law nan_equal(s, x),
+      requires: s in [1, -1] and finite?(x),
+      ensures: not Decimal.equal?(nan(s), decimal(x)) and not Decimal.equal?(decimal(x), nan(s)),
+      proof: ~LEAN"""
+      exact DecimalLaws.nan_equal s x requires
+      """
+
+    law nan_order(s, x),
+      requires: s in [1, -1] and finite?(x),
+      ensures:
+        not Decimal.lt?(nan(s), decimal(x)) and not Decimal.lt?(decimal(x), nan(s)) and
+          not Decimal.gt?(nan(s), decimal(x)) and not Decimal.gt?(decimal(x), nan(s)) and
+          not Decimal.lte?(nan(s), decimal(x)) and not Decimal.lte?(decimal(x), nan(s)) and
+          not Decimal.gte?(nan(s), decimal(x)) and not Decimal.gte?(decimal(x), nan(s)),
+      proof: ~LEAN"""
+      exact DecimalLaws.nan_order s x requires
+      """
+
+    law special_predicates(s, x),
+      requires: s in [1, -1] and finite?(x),
+      ensures:
+        Decimal.nan?(nan(s)) and not Decimal.nan?(decimal(x)) and not Decimal.nan?(infinity(s)) and
+          Decimal.inf?(infinity(s)) and not Decimal.inf?(decimal(x)) and not Decimal.inf?(nan(s)) and
+          not Decimal.integer?(nan(s)) and not Decimal.integer?(infinity(s)),
+      proof: ~LEAN"""
+      exact DecimalLaws.special_predicates s x requires
+      """
+
+    law special_signs(s),
+      requires: s in [1, -1],
+      ensures:
+        Decimal.negate(nan(s)) == nan(s) and Decimal.negate(infinity(s)) == infinity(-s) and
+          Decimal.abs(infinity(s)) == infinity(1) and Decimal.abs(nan(s)) == nan(1) and
+          not Decimal.positive?(nan(s)) and not Decimal.negative?(nan(s)) and
+          Decimal.positive?(infinity(1)) and Decimal.negative?(infinity(-1)),
+      proof: ~LEAN"""
+      exact DecimalLaws.special_signs s requires
       """
   end
 

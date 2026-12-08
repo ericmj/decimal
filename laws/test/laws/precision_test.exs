@@ -1,0 +1,99 @@
+defmodule Decimal.PrecisionLawsTest do
+  use ExUnit.Case, async: true
+  use Lynx.Case
+
+  import DecimalLaws
+
+  # Lean checks the laws of the group for longer than ExUnit's default timeout.
+  @moduletag timeout: 1_800_000
+
+  @modes [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up]
+
+  laws "precision" do
+    cutoffs()
+    termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &DecimalLaws.digits/1, ~LEAN"partial_fixpoint"
+
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/finite",
+      "shared/pow10",
+      "shared/context_any",
+      "precision/postlude"
+    ]
+
+    law add_precision(x, y, p, mode),
+      requires:
+        finite?(x) and finite?(y) and is_integer(p) and p > 0 and mode in @modes and
+          exact_sum(x, y) != :zero and normal_at?(rounded_to(exact_sum(x, y), p, mode)),
+      ensures:
+        Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
+          Decimal.add(decimal(x), decimal(y))
+        end) == decimal(rounded_to(exact_sum(x, y), p, mode)),
+      proof: ~LEAN"""
+      exact DecimalLaws.add_precision x y p mode requires
+      """
+
+    law mult_precision(x, y, p, mode),
+      requires:
+        finite?(x) and finite?(y) and is_integer(p) and p > 0 and mode in @modes and
+          elem(x, 1) != 0 and elem(y, 1) != 0 and normal_at?(rounded_to(product(x, y), p, mode)),
+      ensures:
+        Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
+          Decimal.mult(decimal(x), decimal(y))
+        end) == decimal(rounded_to(product(x, y), p, mode)),
+      proof: ~LEAN"""
+      exact DecimalLaws.mult_precision x y p mode requires
+      """
+  end
+
+  # The exact value rounded to `precision` digits with the rounding mode, a
+  # carry to 10^precision becoming 10^(precision - 1) at the next exponent.
+  def rounded_to({sign, coef, exp}, precision, mode) do
+    case digits(coef) - precision do
+      drop when drop > 0 ->
+        unit = pow10(drop)
+        kept = div(coef, unit)
+        coef = if increment?(mode, sign, kept, rem(coef, unit), unit), do: kept + 1, else: kept
+
+        if coef == pow10(precision),
+          do: {sign, div(coef, 10), exp + drop + 1},
+          else: {sign, coef, exp + drop}
+
+      _ ->
+        {sign, coef, exp}
+    end
+  end
+
+  defp increment?(:down, _sign, _kept, _rest, _unit), do: false
+  defp increment?(:up, _sign, _kept, rest, _unit), do: rest > 0
+  defp increment?(:ceiling, sign, _kept, rest, _unit), do: rest > 0 and sign == 1
+  defp increment?(:floor, sign, _kept, rest, _unit), do: rest > 0 and sign == -1
+  defp increment?(:half_up, _sign, _kept, rest, unit), do: 2 * rest >= unit
+  defp increment?(:half_down, _sign, _kept, rest, unit), do: 2 * rest > unit
+
+  defp increment?(:half_even, _sign, kept, rest, unit),
+    do: 2 * rest > unit or (2 * rest == unit and rem(kept, 2) == 1)
+
+  # The adjusted exponent is within emin and emax of the default context, so
+  # the result is neither subnormal nor overflows.
+  def normal_at?({_sign, coef, exp}),
+    do: exp + digits(coef) - 1 >= -6143 and exp + digits(coef) - 1 <= 6144
+
+  # The exact sum of two decimals at the smaller of their exponents, or
+  # `:zero`.
+  def exact_sum({sign1, coef1, exp1}, {sign2, coef2, exp2}) do
+    exp = min(exp1, exp2)
+
+    case sign1 * coef1 * pow10(exp1 - exp) + sign2 * coef2 * pow10(exp2 - exp) do
+      0 -> :zero
+      value when value < 0 -> {-1, -value, exp}
+      value -> {1, value, exp}
+    end
+  end
+
+  def product({sign1, coef1, exp1}, {sign2, coef2, exp2}),
+    do: {sign1 * sign2, coef1 * coef2, exp1 + exp2}
+end
