@@ -14,7 +14,14 @@ defmodule Decimal.IntegerLawsTest do
     termination_suffix &Decimal.trailing_zeros_at_least?/2, ~LEAN"partial_fixpoint"
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
 
-    postlude "integer/postlude"
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/finite",
+      "shared/pow10",
+      "integer/postlude"
+    ]
 
     law to_integer_new(i),
       requires: is_integer(i),

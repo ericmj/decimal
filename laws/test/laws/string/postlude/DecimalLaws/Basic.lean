@@ -2,6 +2,8 @@ module
 
 public import Lynx
 public import Elixir.Decimal
+public import DecimalLaws.Common
+public import DecimalLaws.Digits
 
 @[expose] public section
 
@@ -9,18 +11,12 @@ public import Elixir.Decimal
 Byte-level models shared by the `string` laws. A binary is `bin` of its bytes, decimal digit
 runs are read by `val` with `lzc` leading zeros, and `dg` is the text `integer_to_binary/1`
 writes for a natural number. `pdc_code` reads a digit run with `parse_digits_count/4`,
-keeping the invariant `Inv` on its accumulator.
+keeping the invariant `Inv` on its accumulator, and `coef_length/1` counts the digits of `dg`.
 -/
 
 open Lynx Lynx.Conversions
 
 namespace DecimalLaws
-
-theorem ite_t {α : Sort _} {c : Prop} [Decidable c] {a b : α} (h : c) : (if c then a else b) = a := by
-  simp [h]
-
-theorem ite_f {α : Sort _} {c : Prop} [Decidable c] {a b : α} (h : ¬c) : (if c then a else b) = b := by
-  simp [h]
 
 def bin (l : List UInt8) : Term := .bitstring ⟨l.toArray⟩ 0 (Term.Bitstring.valid_aligned _)
 def isDig (b : UInt8) : Prop := 48 ≤ b.toNat ∧ b.toNat ≤ 57
@@ -334,37 +330,23 @@ theorem iodata_cons_cons (h1 h2 t : Term) :
   rw [iodataBytes.eq_4 _ _ (by intro _ h; cases h)]
   cases iodataBytes (.cons h1 h2) <;> cases iodataBytes t <;> rfl
 
-set_option maxRecDepth 10000 in
-theorem pow10_small (n : Nat) (h : n ≤ 104) :
-    Elixir.Decimal.«pow10/1» (.integer n) = .ok (.integer (10 ^ n)) := by
-  rw [Elixir.Decimal.«pow10/1».eq_def]
-  repeat (rcases n with _ | n; · rfl)
-  omega
+theorem pow_mono (x y : Nat) (h : x ≤ y) : 10 ^ x ≤ 10 ^ y := Nat.pow_le_pow_right (by decide) h
 
-theorem pow10_code (n : Nat) : Elixir.Decimal.«pow10/1» (.integer n) = .ok (.integer (10 ^ n)) := by
-  by_cases small : n ≤ 104
-  · exact pow10_small n small
-  · have ih := pow10_code (n / 2)
-    rw [Elixir.Decimal.«pow10/1».eq_def]
-    repeat (split <;> (try (rename_i h; simp at h; omega)))
-    simp only [Lynx.Except.guard, Erlang.erlang.«>/2_integers»]
-    have hb : (104 : Int) < n := by omega
-    have ih' : Elixir.Decimal.«pow10/1» (.integer ((n : Int) / 2)) = .ok (.integer (10 ^ (n / 2))) := by
-      rw [show ((n : Int) / 2) = ((n / 2 : Nat) : Int) by omega]; exact ih
-    have band := Erlang.erlang.«band/2_mask» (n : Int) 1 (by omega)
-    simp at band
-    simp [hb, Erlang.erlang.«bsr/2», Int.shiftRight_eq_div_pow, band, ih']
-    by_cases odd : (n : Int) % 2 = 1
-    · have e : n = n / 2 + n / 2 + 1 := by omega
-      simp only [odd, ite_true]
-      simp
-      conv => rhs; rw [e]
-      rw [Int.pow_succ, Int.pow_add]
-    · have e : n = n / 2 + n / 2 := by omega
-      simp only [odd, ite_false]
-      conv => rhs; rw [e]
-      rw [Int.pow_add]
-termination_by n
-decreasing_by omega
+theorem digits_unique (v a : Nat) (pos : 0 < v) (ha : 1 ≤ a) (lt : v < 10 ^ a) (ge : 10 ^ (a - 1) ≤ v) :
+    (dg v).length = a := by
+  have l1 := dg_len_pos v
+  have l2 := dg_lt v
+  have l3 := dg_ge v pos
+  rcases Nat.lt_trichotomy (dg v).length a with h | h | h
+  · have := pow_mono (dg v).length (a - 1) (by omega); omega
+  · exact h
+  · have := pow_mono a ((dg v).length - 1) (by omega); omega
+
+/-- `coef_length/1` counts the digits `integer_to_binary/1` writes. -/
+theorem coef_length_code (v : Nat) :
+    Elixir.Decimal.«coef_length/1» (.integer v) = .ok (.integer (dg v).length) := by
+  rcases Nat.eq_zero_or_pos v with rfl | pos
+  · rw [coef_length_nat, dg_zero]; simp [ndig]
+  · rw [coef_length_nat, digits_unique v (ndig v) pos (ndig_pos v) (ndig_lt v) (ndig_le v pos)]
 
 end DecimalLaws

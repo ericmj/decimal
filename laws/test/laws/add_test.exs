@@ -10,7 +10,14 @@ defmodule Decimal.AddLawsTest do
   laws "add" do
     cutoffs()
 
-    postlude "add/postlude"
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/context4",
+      "shared/finite",
+      "add/postlude"
+    ]
 
     law add_commutative(x, y),
       requires: finite?(x) and finite?(y),

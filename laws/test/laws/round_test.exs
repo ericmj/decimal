@@ -16,7 +16,16 @@ defmodule Decimal.RoundLawsTest do
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
     termination_suffix &Decimal.RoundLawsTest.digits/1, ~LEAN"partial_fixpoint"
 
-    postlude "round/postlude"
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/strip",
+      "shared/finite",
+      "shared/representable",
+      "shared/pow10",
+      "round/postlude"
+    ]
 
     law round_exponent(x, n, mode),
       requires: roundable?(x, n) and mode in @modes,

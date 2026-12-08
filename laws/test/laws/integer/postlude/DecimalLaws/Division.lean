@@ -22,15 +22,8 @@ namespace DecimalLaws
 
 open Elixir.Decimal
 
-theorem nd_mono {a b : Nat} (h : a ≤ b) : nd a ≤ nd b := by
-  obtain ⟨a1, a2, a3⟩ := nd_int a
-  obtain ⟨b1, b2, b3⟩ := nd_int b
-  by_cases c : nd a ≤ nd b
-  · exact c
-  · rcases a3 with a3 | a3
-    · omega
-    · have := ipow_le (show nd b ≤ nd a - 1 by omega)
-      omega
+theorem ndig_mono {a b : Nat} (h : a ≤ b) : ndig a ≤ ndig b :=
+  ndig_le_of_lt a (ndig b) (ndig_pos b) (Nat.lt_of_le_of_lt h (ndig_lt b))
 
 theorem div_adjust_spec (c1 c2 : Int) (l1 l2 : Nat) (hl : l2 ≤ l1) :
     «div_adjust/4» (.integer c1) (.integer l1) (.integer c2) (.integer l2) =
@@ -43,13 +36,13 @@ theorem div_adjust_spec (c1 c2 : Int) (l1 l2 : Nat) (hl : l2 ≤ l1) :
   · subst e
     have z : ((l1 : Int) - l1) = ((0 : Nat) : Int) := by omega
     simp only [Int.sub_self, Int.le_refl, ↓reduceIte, Term.«true», Nat.sub_self, Int.pow_zero, Int.mul_one]
-    rw [show (0 : Int) = ((0 : Nat) : Int) from rfl, pow10_spec]
+    rw [show (0 : Int) = ((0 : Nat) : Int) from rfl, pow10_nat]
     simp only [Lynx.Except.ok_bind, Erlang.erlang.«*/2_integers», Int.pow_zero, Int.mul_one,
       Lynx.Except.pure_eq_ok, Erlang.erlang.«</2_integers», Erlang.erlang.«+/2_integers»]
     by_cases lt : c1 < c2 <;> simp [lt]
   · have n : ¬ (0 : Int) ≤ (l2 : Int) - l1 := by omega
     have g : -((l2 : Int) - l1) = ((l1 - l2 : Nat) : Int) := by omega
-    simp only [n, ↓reduceIte, Term.«false», Erlang.erlang.«-/1_integer», g, pow10_spec, Lynx.Except.ok_bind,
+    simp only [n, ↓reduceIte, Term.«false», Erlang.erlang.«-/1_integer», g, pow10_nat, Lynx.Except.ok_bind,
       Erlang.erlang.«*/2_integers», Lynx.Except.pure_eq_ok, Erlang.erlang.«</2_integers»,
       Erlang.erlang.«+/2_integers»]
     by_cases lt : c1 < c2 * 10 ^ (l1 - l2) <;> simp [lt]
@@ -76,7 +69,7 @@ theorem and_tf : Erlang.erlang.«and/2» (.atom "true") (.atom "false") = .ok (.
   simp [Erlang.erlang.«and/2»]
 
 theorem pow10_eq (k : Int) (n : Nat) (h : k = n) : «pow10/1» (.integer k) = .ok (.integer (10 ^ n)) := by
-  subst h; exact pow10_spec n
+  subst h; exact pow10_nat n
 
 theorem scale_ediv (a b : Int) (g : Nat) : (a * 10 ^ g) / (b * 10 ^ g) = a / b :=
   Int.mul_ediv_mul_of_pos_left _ _ (Int.pow_pos (by decide))
@@ -101,31 +94,31 @@ theorem intdiv_spec (s : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : Int) < 10 
   have q2 : (c1 : Int) / c2 ≤ c1 := Int.ediv_le_self _ (by omega)
   by_cases small : (c1 : Int) < 1000000000 ∧ (c2 : Int) < 1000000000
   · simp only [small, and_self, ↓reduceIte, Term.«true», Lynx.Except.pure_eq_ok, Lynx.Except.ok_bind]
-    rw [and_tt, guard_tt]
+    rw [and_tt, guard_true]
     rw [Erlang.erlang.«div/2_nonneg» _ _ (by omega) (by omega)]
     simp only [Lynx.Except.ok_bind, Erlang.erlang.«==/2_integers», show ¬ (c1 : Int) / c2 = 0 by omega,
       ↓reduceIte, Term.«false», Int.reduceLT, Lynx.Except.andAlso_false, Lynx.Except.pure_eq_ok]
   simp only [small, ↓reduceIte, Term.«true», Term.«false», Lynx.Except.pure_eq_ok, Lynx.Except.ok_bind,
-    and_tf, guard_ff]
-  simp only [coef_length_spec, Lynx.Except.ok_bind, Erlang.erlang.«+/2_integers»,
+    and_tf, guard_false]
+  simp only [coef_length_nat, Lynx.Except.ok_bind, Erlang.erlang.«+/2_integers»,
     Erlang.erlang.«-/2_integers», Erlang.erlang.«</2_integers», Erlang.erlang.«>/2_integers»]
-  have m := nd_mono (show c2 ≤ c1 by omega)
-  have l1 := nd_le_34 c1 h1
-  have := (nd_int c2).1
+  have m := ndig_mono (show c2 ≤ c1 by omega)
+  have l1 := ndig_le_of_lt c1 34 (by omega) (by exact_mod_cast h1)
+  have := ndig_pos c2
   simp (disch := omega) only [ite_f, Term.«false»]
   rw [div_adjust_spec _ _ _ _ m]
-  have hp : (0 : Int) < 10 ^ (nd c1 - nd c2) := Int.pow_pos (by decide)
-  by_cases A : (c1 : Int) < c2 * 10 ^ (nd c1 - nd c2)
-  · have g1 : 1 ≤ nd c1 - nd c2 := by
-      by_cases g : nd c1 - nd c2 = 0
+  have hp : (0 : Int) < 10 ^ (ndig c1 - ndig c2) := Int.pow_pos (by decide)
+  by_cases A : (c1 : Int) < c2 * 10 ^ (ndig c1 - ndig c2)
+  · have g1 : 1 ≤ ndig c1 - ndig c2 := by
+      by_cases g : ndig c1 - ndig c2 = 0
       · rw [g] at A; simp at A; omega
       · omega
     simp only [A, ↓reduceIte, Lynx.Except.ok_bind, Erlang.erlang.«-/2_integers», Erlang.erlang.«+/2_integers»,
       Erlang.erlang.«=</2_integers», Erlang.erlang.«>/2_integers»]
     simp (disch := omega) only [ite_f, Term.«false»]
-    rw [pow10_eq _ (nd c1 - nd c2 - 1) (by omega)]
-    have e : (c1 : Int) * 10 * 10 ^ (nd c1 - nd c2 - 1) = c1 * 10 ^ (nd c1 - nd c2) := by
-      rw [Int.mul_assoc, ← Int.pow_succ', show nd c1 - nd c2 - 1 + 1 = nd c1 - nd c2 by omega]
+    rw [pow10_eq _ (ndig c1 - ndig c2 - 1) (by omega)]
+    have e : (c1 : Int) * 10 * 10 ^ (ndig c1 - ndig c2 - 1) = c1 * 10 ^ (ndig c1 - ndig c2) := by
+      rw [Int.mul_assoc, ← Int.pow_succ', show ndig c1 - ndig c2 - 1 + 1 = ndig c1 - ndig c2 by omega]
     simp only [Lynx.Except.ok_bind, Erlang.erlang.«*/2_integers», e]
     rw [Erlang.erlang.«div/2_nonneg» _ _ (Int.mul_nonneg (by omega) (Int.le_of_lt hp))
       (Int.ne_of_gt (Int.mul_pos (by omega) hp)), scale_ediv, pow10_eq 34 34 rfl]
@@ -133,7 +126,7 @@ theorem intdiv_spec (s : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : Int) < 10 
   · simp only [A, ↓reduceIte, Lynx.Except.ok_bind, Erlang.erlang.«-/2_integers», Erlang.erlang.«+/2_integers»,
       Erlang.erlang.«=</2_integers», Erlang.erlang.«>/2_integers»]
     simp (disch := omega) only [ite_f, Term.«false»]
-    rw [pow10_eq _ (nd c1 - nd c2) (by omega)]
+    rw [pow10_eq _ (ndig c1 - ndig c2) (by omega)]
     simp only [Lynx.Except.ok_bind, Erlang.erlang.«*/2_integers»]
     rw [Erlang.erlang.«div/2_nonneg» _ _ (Int.mul_nonneg (by omega) (Int.le_of_lt hp))
       (Int.ne_of_gt (Int.mul_pos (by omega) hp)), scale_ediv, pow10_eq 34 34 rfl]

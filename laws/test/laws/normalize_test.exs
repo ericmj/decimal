@@ -13,8 +13,18 @@ defmodule Decimal.NormalizeLawsTest do
     termination_suffix &Decimal.strip_trailing_zeros_one/2, ~LEAN"partial_fixpoint"
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
 
-    prelude "normalize/prelude"
-    postlude "normalize/postlude"
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/context4",
+      "shared/context1",
+      "shared/strip",
+      "shared/finite",
+      "shared/representable",
+      "shared/pow10",
+      "normalize/postlude"
+    ]
 
     law normalize_value(x),
       requires: representable?(x),

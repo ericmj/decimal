@@ -2,6 +2,7 @@ module
 
 public import Lynx
 public import Elixir.Decimal
+public import DecimalLaws.Common
 public import DecimalLaws.Digits
 
 @[expose] public section
@@ -12,12 +13,6 @@ set_option linter.unusedSimpArgs false
 
 namespace DecimalLaws
 open Elixir.Decimal
-
-/-- A `%Decimal{}` struct with integer fields, in the field order of the
-translated struct literals. -/
-def dec (s c e : Int) : Term :=
-  .map [(.atom "__struct__", .atom "Elixir.Decimal"), (.atom "sign", .integer s),
-    (.atom "coef", .integer c), (.atom "exp", .integer e)]
 
 /-- A list of atoms. -/
 def atoms (names : List String) : Term := Term.list (names.map Term.atom)
@@ -184,6 +179,25 @@ theorem writes_bind {r : Result Term} {v w : Term} {f : Term → Result Term}
   refine ⟨env2, good2, ?_⟩
   rw [bind_assoc, run1, run2]
 
+theorem good_empty : GoodEnv {} := by
+  refine ⟨[], ?_⟩
+  simp only [ctxVal, lookupCtx, atoms_nil]
+  rfl
+
+theorem seq_writes (r : Result Term) (v : Term) (h : Writes r v) : Lynx.sequential r = Lynx.Outcome.ok v := by
+  obtain ⟨env', -, hr⟩ := h {} good_empty pure
+  unfold Lynx.sequential
+  rw [← bind_pure r, hr]
+  simp
+
+theorem writes_ctx_get (D : Dispatcher) (body : Term → Result Term) (v : Term)
+    (h : ∀ G, Writes (body (ctxF (atoms G))) v) :
+    Writes (Elixir.Decimal.Context.«get/0» D >>= body) v := by
+  intro env good k
+  obtain ⟨G, hG⟩ := good
+  rw [bind_assoc, ctx_get_bind, Result.get_continuation_apply, hG]
+  exact h G env ⟨G, hG⟩ k
+
 theorem goodEnv_put (env : Environment) (G : List String) :
     GoodEnv { env with pdict := Term.mapPut ctxKey (ctxF (atoms G)) env.pdict } := by
   refine ⟨G, ?_⟩
@@ -194,8 +208,6 @@ theorem goodEnv_put (env : Environment) (G : List String) :
 theorem validate_ctx (G : List String) :
     Elixir.Decimal.Context.«validate!/1» (ctxF (atoms G)) = .ok (.atom "ok") := by
   rfl
-
-theorem rok_bind (v : α) (f : α → Result β) : (Result.ok v >>= f) = f v := id rfl
 
 theorem ne_exact_cases (a b : Term) :
     Erlang.erlang.«=/=/2» a b = .ok Term.false ∨ Erlang.erlang.«=/=/2» a b = .ok Term.true := by

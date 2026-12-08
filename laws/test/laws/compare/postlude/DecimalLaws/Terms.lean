@@ -2,6 +2,7 @@ module
 
 public import Lynx
 public import Lynx.Modules.Erlang.erlang
+public import DecimalLaws.Common
 
 @[expose] public section
 
@@ -24,9 +25,6 @@ theorem tb_of_pos {p : Prop} [Decidable p] (h : p) : tb p = .atom "true" := by s
 theorem tb_of_neg {p : Prop} [Decidable p] (h : ¬p) : tb p = .atom "false" := by simp [tb, h]
 theorem tb_true : tb True = .atom "true" := by simp [tb]
 theorem tb_false : tb False = .atom "false" := by simp [tb]
-
-theorem ifn {α : Sort _} {p : Prop} [Decidable p] {a b : α} (h : ¬p) : (if p then a else b) = b := by
-  simp [h]
 
 theorem lt_int (a b : Int) : Erlang.erlang.«</2» (.integer a) (.integer b) = .ok (tb (a < b)) := by
   by_cases h : a < b <;> simp [Erlang.erlang.«</2», tb, h, Int.compare_eq_ite_lt] <;> split <;>
@@ -58,31 +56,9 @@ theorem sub_int (a b : Int) : Erlang.erlang.«-/2» (.integer a) (.integer b) = 
 theorem mul_int (a b : Int) : Erlang.erlang.«*/2» (.integer a) (.integer b) = .ok (.integer (a * b)) := rfl
 theorem neg_int (a : Int) : Erlang.erlang.«-/1» (.integer a) = .ok (.integer (-a)) := rfl
 
-theorem min_int (a b : Int) : Erlang.erlang.«min/2» (.integer a) (.integer b) = .ok (.integer (min a b)) := by
-  simp only [Erlang.erlang.«min/2», Term.compare_integers, Int.compare_eq_ite_lt]
-  by_cases h : a < b
-  · simp [h, Int.min_def, show a ≤ b by omega]
-  · by_cases h' : a = b
-    · subst h'; simp
-    · simp [h, h', Int.min_def, show ¬a ≤ b by omega]
-
 theorem guard_tb {α} (p : Prop) [Decidable p] (body next : Unit → Except Exception α) :
     Lynx.Except.guard (.ok (tb p)) body next = if p then body () else next () := by
   by_cases h : p <;> simp [tb, h]
-
--- Not `defeq` theorems, so that `simp` does not recheck the translated bodies
--- it rewrites by unfolding.
-theorem eguard_true {α} (body next : Unit → Except Exception α) :
-    Lynx.Except.guard (.ok (.atom "true")) body next = body () := id rfl
-theorem eguard_false {α} (body next : Unit → Except Exception α) :
-    Lynx.Except.guard (.ok (.atom "false")) body next = next () := id rfl
-theorem rguard_true {α} (body next : Unit → Result α) :
-    Result.guard (.ok (.atom "true")) body next = body () := id rfl
-theorem rguard_false {α} (body next : Unit → Result α) :
-    Result.guard (.ok (.atom "false")) body next = next () := id rfl
-theorem rand_true (r : Result) (b : Bool) : Result.andAlso (.ok (.atom "true")) r b = r := id rfl
-theorem rand_false (r : Result) (b : Bool) :
-    Result.andAlso (.ok (.atom "false")) r b = .ok (.atom "false") := id rfl
 
 /-- The atom `compare/2` returns for an order. -/
 def ordAtom : Ordering → Term
@@ -92,10 +68,6 @@ def ordAtom : Ordering → Term
 
 /-- The order of two integers. -/
 def icmp (x y : Int) : Ordering := if x < y then .lt else if x = y then .eq else .gt
-
-theorem ordAtom_eq_self (o : Ordering) :
-    Erlang.erlang.«==/2» (ordAtom o) (ordAtom o) = .ok Term.true := by
-  cases o <;> simp [Erlang.erlang.«==/2», ordAtom]
 
 /-- `L` is the number of decimal digits of the positive integer `c`. -/
 def DigitsOf (c L : Nat) : Prop := 10 ^ (L - 1) ≤ c ∧ c < 10 ^ L
@@ -125,9 +97,5 @@ theorem pos_term (k n : Nat) : 0 < ((k + 1 : Nat) : Int) * ((10 ^ n : Nat) : Int
 theorem from_depth_one {P : Nat → Prop} (h : ∀ n, P (n + 1)) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth → P depth :=
   ⟨1, fun depth hd => by obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩; exact h n⟩
-
-/-- A dispatcher of a program's table one level down from depth `n + 1`. -/
-theorem ofTable_inner (table : Term.FunTable) (n : Nat) :
-    (Dispatcher.ofTable table (n + 1)).inner = some (Dispatcher.ofTable table n) := rfl
 
 end DecimalLaws

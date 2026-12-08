@@ -55,7 +55,7 @@ theorem parse_exp_some (neg : Bool) (ex : List UInt8) (fs : Nat) (hfs : fs ≤ 3
   have accv : acc = val ex := inv (by have := lzc_le ex; omega)
   have L1 : 1 ≤ ex.length := by cases ex <;> simp_all
   have c4 : (dg (6144 + fs)).length = 4 := digits_unique _ 4 (by omega) (by omega) (by omega) (by omega)
-  have cl := coef_length_code (6144 + fs) (by omega)
+  have cl := coef_length_code (6144 + fs)
   have e : ((6144 + fs : Nat) : Int) = 6144 + (fs : Int) := by omega
   rw [c4, e] at cl
   have lz := lzc_le ex
@@ -88,7 +88,7 @@ theorem parse_exp_plain (ex : List UInt8) (ne : ex ≠ []) (dig : ∀ b ∈ ex, 
   have accv : acc = val (b :: r) := inv (by omega)
   have c4 : (dg 6144).length = 4 := digits_unique _ 4 (by omega) (by omega) (by omega) (by omega)
   have cl : Elixir.Decimal.«coef_length/1» (.integer 6144) = .ok (.integer 4) := by
-    have := coef_length_code 6144 (by omega)
+    have := coef_length_code 6144
     rw [c4] at this
     exact this
   rw [Elixir.Decimal.«parse_exp/3»]
@@ -112,12 +112,6 @@ theorem parse_exp_plain (ex : List UInt8) (ne : ex ≠ []) (dig : ∀ b ∈ ex, 
 theorem extract_ite {α : Type} (c : Prop) [Decidable c] (x y : Term) (f : Term → Term → α) (g : Unit → α) :
     Term.Bitstring.extract (if c then some (x, y) else none) f g = if c then f x y else g () := by
   split <;> simp
-
-theorem guard_false {α : Type} (b n : Unit → Except Exception α) :
-    Lynx.Except.guard (.ok (.atom "false")) b n = n () := rfl
-
-theorem guard_true {α : Type} (b n : Unit → Except Exception α) :
-    Lynx.Except.guard (.ok (.atom "true")) b n = b () := rfl
 
 theorem parse_coef_code (ds1 ds2 tail : List UInt8) (dot : Bool) (acc : Int)
     (h1 : ds1 ≠ []) (d1 : ∀ b ∈ ds1, isDig b) (d2 : ∀ b ∈ ds2, isDig b) (hdot : dot = false → ds2 = [])
@@ -154,7 +148,7 @@ theorem parse_coef_code (ds1 ds2 tail : List UInt8) (dot : Bool) (acc : Int)
     split
     · rename_i h; simp at h; exact absurd h e2
     · rename_i h; simp at h; simp_all
-    · simp [p1, v1, p2, v2, pow10_code, val_append]
+    · simp [p1, v1, p2, v2, pow10_nat, val_append]
 
 theorem pc_nodot (ds1 tail : List UInt8) (acc i f g : Int) (h1 : ds1 ≠ []) (d1 : ∀ b ∈ ds1, isDig b)
     (inv : Inv ds1 acc) (hi : i = ds1.length) (hf : f = 0) (hg : g = ds1.length - lzc ds1) :

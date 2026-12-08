@@ -10,7 +10,16 @@ defmodule Decimal.MultLawsTest do
   laws "mult" do
     cutoffs()
 
-    postlude "mult/postlude"
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/context4",
+      "shared/context1",
+      "shared/finite",
+      "shared/representable",
+      "mult/postlude"
+    ]
 
     law mult_commutative(x, y),
       requires: finite?(x) and finite?(y),

@@ -2,8 +2,8 @@ module
 
 public import DecimalLaws.Parse
 public import Elixir.Decimal.StringLawsTest
-public import Elixir.DecimalLaws
 public import Erlang.program
+public import DecimalLaws.Finite
 
 @[expose] public section
 
@@ -187,43 +187,26 @@ theorem body_cons (c : Nat) (e : Int) : ∃ b r, body c e = b :: r ∧ isDig b :
     simp only [body, e0, near, one, ↓reduceIte]
     rw [hds]; simp
 
-open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.StringLawsTest in
 theorem req_facts (x : Term) (h : «parse_to_string:requires/1» x = .ok Term.true) :
     ∃ (s : Int) (c : Nat) (e : Int), x = .tuple #[.integer s, .integer c, .integer e] ∧ (s = 1 ∨ s = -1) ∧
       c < 10 ^ 34 ∧ -6144 ≤ e ∧ e ≤ 6144 := by
   simp only [«parse_to_string:requires/1», Term.«true», Lynx.Except.andAlso_eq_true] at h
   obtain ⟨⟨hf, h2⟩, h3⟩ := h
-  rw [«finite?/1».eq_def] at hf
-  split at hf
-  · rename_i s c e
-    simp only [Lynx.Except.andAlso_eq_true] at hf
-    obtain ⟨⟨⟨hs, hci⟩, hc0⟩, hei⟩ := hf
-    cases c <;> simp at hci
-    cases e <;> simp at hei
-    rename_i c e
-    simp at hs hc0
-    simp [Erlang.erlang.«element/2», Erlang.erlang.«abs/1»] at h2 h3
-    have hs' : s = .integer 1 ∨ s = .integer (-1) := by
-      by_cases h : s = .integer 1
-      · exact Or.inl h
-      · exact Or.inr (hs h)
-    have tc : ((c.toNat : Nat) : Int) = c := Int.toNat_of_nonneg hc0
-    rcases hs' with rfl | rfl
-    · exact ⟨1, c.toNat, e, by rw [tc], by simp, by omega, by omega, by omega⟩
-    · exact ⟨-1, c.toNat, e, by rw [tc], by simp, by omega, by omega, by omega⟩
-  · simp at hf
+  obtain ⟨s, c, e, hs, rfl⟩ := finite_spec hf
+  simp [Erlang.erlang.«element/2», Erlang.erlang.«abs/1»] at h2 h3
+  exact ⟨s, c, e, rfl, hs, by omega, by omega, by omega⟩
 
-open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.StringLawsTest in
 theorem parse_to_string (x : Term) (requires : «parse_to_string:requires/1» x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.apply «parse_to_string:ensures/1» Erlang.program.fun_table depth x = .ok Term.true := by
   obtain ⟨s, c, e, rfl, hs, hc, he⟩ := req_facts x requires
   refine ⟨0, fun depth _ => ?_⟩
-  have dm : «decimal/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok (dec s c e) := rfl
   obtain ⟨b, r, hbr, hb⟩ := body_cons c e
   have hp := parse_body (Dispatcher.ofTable Erlang.program.fun_table depth) c e hc he
   rw [hbr] at hp
-  simp only [Lynx.apply_eq, «parse_to_string:ensures/1», dm, Lynx.Except.ok_bind, to_string_code s hs c e hc he,
+  simp only [Lynx.apply_eq, «parse_to_string:ensures/1», decimal_tuple, Lynx.Except.ok_bind, to_string_code s hs c e hc he,
     hbr, parse_signed _ s hs c e b r hb hp]
   exact Erlang.erlang.«==/2_self» _
 
