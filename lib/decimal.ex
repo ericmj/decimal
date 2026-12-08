@@ -3399,7 +3399,7 @@ defmodule Decimal do
     # limit, and rejecting on the count alone keeps a hostile exponent from
     # being turned into an integer at all. What survives is at most one digit
     # longer than the limit, so the limit check below settles it.
-    if size - leading_zeros > coef_length(max_exponent + float_size) do
+    if size - leading_zeros > coef_length(max_exponent + Kernel.abs(float_size)) do
       :error
     else
       value = exp_digits_value(digits, size, leading_zeros, acc)

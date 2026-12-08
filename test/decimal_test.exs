@@ -152,6 +152,22 @@ defmodule DecimalTest do
     assert Decimal.parse("1" <> String.duplicate("0", 6145)) == {d(1, 10, 6144), ""}
   end
 
+  test "parse/2 of an integer with many trailing zeros and an exponent under default limits" do
+    zeros = &String.duplicate("0", &1)
+
+    assert Decimal.parse("1" <> zeros.(5144) <> "e-1000") == {d(1, 1, 4144), ""}
+    assert Decimal.parse("1" <> zeros.(5200) <> "e-1000") == {d(1, 1, 4200), ""}
+    assert Decimal.parse("1" <> zeros.(6144) <> "e-6144") == {d(1, 1, 0), ""}
+    assert Decimal.parse("1" <> zeros.(6140) <> "e-10") == {d(1, 1, 6130), ""}
+
+    assert Decimal.parse("1" <> zeros.(100) <> "e6044") == {d(1, 1, 6144), ""}
+    assert Decimal.parse("1" <> zeros.(100) <> "e6045") == :error
+    assert Decimal.parse("1" <> zeros.(100) <> "e6100") == :error
+    assert Decimal.parse("1" <> zeros.(100) <> "e-6244") == {d(1, 1, -6144), ""}
+    assert Decimal.parse("1" <> zeros.(100) <> "e-6245") == :error
+    assert Decimal.parse("1" <> zeros.(10) <> "e-6200") == :error
+  end
+
   test "parse/2 with very long digit strings under explicit limits" do
     digits = String.duplicate("9", 50_000)
     coef = :erlang.binary_to_integer(digits)
