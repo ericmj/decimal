@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Enhancements
+
+* Make `Decimal.to_string/2,3` with `:xsd` fail fast when the output would
+  exceed `:max_digits` for an integer with many trailing zeros, such as
+  `Decimal.new(Integer.pow(10, 99_999))`. It took time quadratic in the number
+  of trailing zeros (about 0.2 s for that value and 3 s for
+  `Integer.pow(10, 399_999)` on OTP 29) before raising `ArgumentError`.
+
 ### Bug fixes
 
 * Fix `Decimal.parse/2` and `Decimal.new/2` rejecting the `:normal` output of

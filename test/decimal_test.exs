@@ -1188,6 +1188,17 @@ defmodule DecimalTest do
     end)
   end
 
+  @tag timeout: @bounded_smoke_timeout
+  test "to_string/2 xsd rejects an integer with many trailing zeros quickly" do
+    num = Decimal.new(Integer.pow(10, 699_999))
+
+    assert_runs_quickly("to_string/2 xsd trailing zeros rejection", fn ->
+      assert_raise ArgumentError, ~r/:xsd representation requires 700001 digits/, fn ->
+        Decimal.to_string(num, :xsd)
+      end
+    end)
+  end
+
   test "to_integer/1" do
     Context.with(%Context{precision: 36, rounding: :floor}, fn ->
       assert Decimal.to_integer(~d"0") == 0
