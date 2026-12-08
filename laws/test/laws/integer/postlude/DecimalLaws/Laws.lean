@@ -3,7 +3,6 @@ module
 public import Lynx
 public import Elixir.Decimal
 public import Elixir.Decimal.IntegerLawsTest
-public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Basic
 public import DecimalLaws.Run
@@ -25,15 +24,10 @@ namespace DecimalLaws
 
 open Elixir.Decimal
 
-theorem is_integer_spec {x : Term} (h : Erlang.erlang.«is_integer/1» x = .ok Term.true) :
-    ∃ i : Int, x = .integer i := by
-  cases x <;> simp [Erlang.erlang.«is_integer/1»] at h
-  exact ⟨_, rfl⟩
-
 theorem sgn_mul (i : Int) : sgn i * (i.natAbs : Int) = i := by
   unfold sgn; split <;> omega
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem to_integer_new (x : Term)
     (requires : «to_integer_new:requires/1» x = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -42,10 +36,6 @@ theorem to_integer_new (x : Term)
   refine ⟨0, fun depth _ => ?_⟩
   simp only [Lynx.apply_eq, «to_integer_new:ensures/1», new_int, to_integer_newT, sgn_mul,
     Lynx.Except.ok_bind, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.«true»]
-
-theorem ofExcept_ok' {α : Type} (v : α) : Result.ofExcept (.ok v) = (.ok v : Result α) := id rfl
-
-theorem rok_bind' {α β : Type} (v : α) (k : α → Result β) : (Result.ok v >>= k) = k v := id rfl
 
 theorem natCast_not_neg (k : Nat) : ¬ ((k : Int) < 0) := by omega
 
@@ -96,15 +86,15 @@ theorem req_body (a b : Term)
     · simpa using q
     · simp [q] at hlb
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem div_req {a b : Term} (h : «div_int_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     DivReq a b := req_body a b h
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem rem_req {a b : Term} (h : «rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     DivReq a b := req_body a b h
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem div_rem_req {a b : Term} (h : «div_rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     DivReq a b := req_body a b h
 
@@ -130,7 +120,7 @@ theorem rok_run {α : Type} (v : α) (env : Environment) (ch : List ScheduleChoi
     ((Result.ok v : Result α).run env ch).1 = .ok v := by
   simp
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem div_int_integers (a b : Term)
     (requires : «div_int_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -139,10 +129,10 @@ theorem div_int_integers (a b : Term)
   obtain ⟨i, j, rfl, rfl, hj, hi, hj'⟩ := div_req requires
   refine ⟨1, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
-  simp only [Lynx.apply_eq, «div_int_integers:ensures/2», new_int, Lynx.Result.ofExcept_ok, rbind_ok,
+  simp only [Lynx.apply_eq, «div_int_integers:ensures/2», new_int, Lynx.Result.ofExcept_ok, rok_bind,
     Lynx.sequential]
-  rw [div_int_run n _ _ _ _ (by omega) hi hj' _ {} [] good_fresh]
-  simp only [to_integer_divT, Lynx.Result.ofExcept_ok, rbind_ok, Erlang.erlang.«div/2_integers» _ _ hj,
+  rw [div_int_run n _ _ _ _ (by omega) hi hj' _ {} [] good_empty]
+  simp only [to_integer_divT, Lynx.Result.ofExcept_ok, rok_bind, Erlang.erlang.«div/2_integers» _ _ hj,
     Erlang.erlang.«==/2_integers», tdiv_spec]
   by_cases lt : i.natAbs < j.natAbs
   · simp only [lt, ↓reduceIte, tdiv_small i j lt]
@@ -150,7 +140,7 @@ theorem div_int_integers (a b : Term)
   · simp only [lt, ↓reduceIte]
     exact rok_run _ _ _
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem rem_integers (a b : Term)
     (requires : «rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -159,10 +149,10 @@ theorem rem_integers (a b : Term)
   obtain ⟨i, j, rfl, rfl, hj, hi, hj'⟩ := rem_req requires
   refine ⟨1, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
-  simp only [Lynx.apply_eq, «rem_integers:ensures/2», new_int, Lynx.Result.ofExcept_ok, rbind_ok,
+  simp only [Lynx.apply_eq, «rem_integers:ensures/2», new_int, Lynx.Result.ofExcept_ok, rok_bind,
     Lynx.sequential]
-  rw [rem_run n _ _ _ _ (by omega) hi hj' _ {} [] good_fresh]
-  simp only [to_integer_remT, Lynx.Result.ofExcept_ok, rbind_ok, Erlang.erlang.«rem/2_integers» _ _ hj,
+  rw [rem_run n _ _ _ _ (by omega) hi hj' _ {} [] good_empty]
+  simp only [to_integer_remT, Lynx.Result.ofExcept_ok, rok_bind, Erlang.erlang.«rem/2_integers» _ _ hj,
     Erlang.erlang.«==/2_integers», Int.natCast_emod, tmod_spec, sgn_mul]
   by_cases lt : i.natAbs < j.natAbs
   · simp only [lt, ↓reduceIte, tmod_small i j lt]
@@ -170,7 +160,7 @@ theorem rem_integers (a b : Term)
   · simp only [lt, ↓reduceIte]
     exact rok_run _ _ _
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem div_rem_integers (a b : Term)
     (requires : «div_rem_integers:requires/2» a b = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -179,12 +169,12 @@ theorem div_rem_integers (a b : Term)
   obtain ⟨i, j, rfl, rfl, hj, hi, hj'⟩ := div_rem_req requires
   refine ⟨1, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
-  simp only [Lynx.apply_eq, «div_rem_integers:ensures/2», new_int, ofExcept_ok', rok_bind',
+  simp only [Lynx.apply_eq, «div_rem_integers:ensures/2», new_int, Result.ofExcept_ok, rok_bind,
     Lynx.sequential]
-  rw [div_rem_run n _ _ _ _ (by omega) hi hj' _ {} [] good_fresh]
-  rw [div_int_run n _ _ _ _ (by omega) hi hj' _ {} [] good_fresh]
-  rw [rem_run n _ _ _ _ (by omega) hi hj' _ {} [] good_fresh]
-  simp only [Erlang.erlang.«==/2_self», ofExcept_ok']
+  rw [div_rem_run n _ _ _ _ (by omega) hi hj' _ {} [] good_empty]
+  rw [div_int_run n _ _ _ _ (by omega) hi hj' _ {} [] good_empty]
+  rw [rem_run n _ _ _ _ (by omega) hi hj' _ {} [] good_empty]
+  simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
   exact rok_run _ _ _
 
 end DecimalLaws

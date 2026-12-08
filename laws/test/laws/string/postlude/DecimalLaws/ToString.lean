@@ -1,6 +1,6 @@
 module
 
-public import DecimalLaws.Digits
+public import DecimalLaws.Basic
 
 @[expose] public section
 
@@ -12,11 +12,6 @@ with a point inside them, a `0.` prefix, or an `E` exponent, as `do_to_string/2`
 open Lynx Lynx.Conversions
 
 namespace DecimalLaws
-
-/-- A `%Decimal{}` struct as the laws build it. -/
-def dec (s c e : Int) : Term :=
-  .map [(.atom "__struct__", .atom "Elixir.Decimal"), (.atom "sign", .integer s), (.atom "coef", .integer c),
-    (.atom "exp", .integer e)]
 
 theorem dg_len_le (m k : Nat) (hk : 1 ≤ k) (h : m < 10 ^ k) : (dg m).length ≤ k := by
   rcases Nat.eq_zero_or_pos m with z | p
@@ -31,8 +26,8 @@ theorem check_code (s : Int) (c : Nat) (e : Int) (hc : c < 10 ^ 34) (he : -6144 
       .ok (.atom "nil") := by
   have L1 := dg_len_pos c
   have L2 : (dg c).length ≤ 34 := dg_len_le c 34 (by decide) hc
-  simp [Elixir.Decimal.«check_to_string_max_digits!/3», Elixir.Decimal.«to_string_digit_count/2», dec,
-    Term.getMapKeys, coef_length_code c hc]
+  simp [Elixir.Decimal.«check_to_string_max_digits!/3», Elixir.Decimal.«to_string_digit_count/2»,
+    Term.getMapKeys, coef_length_code c]
   by_cases e0 : e = 0
   · simp (disch := omega) [e0, ite_f]
   have far : ∀ (adj : Int), -6177 ≤ adj → adj ≤ 6177 →
@@ -41,8 +36,7 @@ theorem check_code (s : Int) (c : Nat) (e : Int) (hc : c < 10 ^ 34) (he : -6144 
         Erlang.erlang.«+/2» (Term.integer ↑(dg c).length) _14) =
         Except.ok (Term.integer ((dg c).length + (dg adj.natAbs).length)) := by
     intro adj a1 a2
-    have : adj.natAbs < 10 ^ 34 := by omega
-    simp [Elixir.Decimal.«integer_digit_count/1», Erlang.erlang.«abs/1», coef_length_code _ this]
+    simp [Elixir.Decimal.«integer_digit_count/1», Erlang.erlang.«abs/1», coef_length_code _]
   have hfar := dg_len_le (e + (dg c).length - 1).natAbs 4 (by decide) (by omega)
   by_cases near : e < 0 ∧ -6 ≤ e + (dg c).length - 1
   · by_cases d0 : 0 < (dg c).length + e <;>
@@ -173,7 +167,7 @@ theorem to_string_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e : Int) (hc
     (he : -6144 ≤ e ∧ e ≤ 6144) :
     Elixir.Decimal.«to_string/1» (dec s c e) = .ok (bin (sgnB s ++ body c e)) := by
   have keys : Term.getMapKeys [.atom "__struct__"] (dec s c e) = [.atom "Elixir.Decimal"] := by
-    simp [dec, Term.getMapKeys]
+    simp [Term.getMapKeys]
   simp [Elixir.Decimal.«to_string/1», Elixir.Decimal.«to_string/2», keys, check_code s c e hc he,
     do_to_string_code s hs c e hc he]
 

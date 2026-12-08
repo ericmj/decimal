@@ -11,8 +11,17 @@ defmodule Decimal.CompareLawsTest do
     cutoffs()
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
 
-    prelude "compare/prelude"
-    postlude "compare/postlude"
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/context",
+      "shared/context4",
+      "shared/context1",
+      "shared/finite",
+      "shared/representable",
+      "shared/pow10",
+      "compare/postlude"
+    ]
 
     law compare_value(x, y),
       requires: finite?(x) and finite?(y),

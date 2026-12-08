@@ -23,13 +23,10 @@ theorem addSignM_comm (s1 s2 x : Int) : addSignM s1 s2 x = addSignM s2 s1 x := b
 theorem addSignM_cases (s1 s2 x : Int) : addSignM s1 s2 x = 1 ∨ addSignM s1 s2 x = -1 := by
   unfold addSignM; split <;> (try split) <;> (try split) <;> simp
 
-theorem ctx_keys_rounding_single (F : Term) :
-    Term.getMapKeys [.atom "rounding"] (ctxF F) = [.atom "half_up"] := id rfl
-
 theorem add_sign_ok (s1 s2 x : Int) (F : Term) :
     «add_sign/4» (.integer s1) (.integer s2) (.integer x) (ctxF F) = .ok (.integer (addSignM s1 s2 x)) := by
   rw [«add_sign/4»]
-  simp only [cmp_gt, cmp_lt, cmp_eq, cmp_ne, Lynx.Except.ok_bind, andAlso_bool, ctx_keys_rounding_single,
+  simp only [cmp_gt, cmp_lt, cmp_eq, cmp_ne, Lynx.Except.ok_bind, andAlso_bool, ctx_keys_rounding,
     Lynx.Except.pure_eq_ok, eq_atoms]
   unfold addSignM
   by_cases h1 : 0 < x
@@ -241,6 +238,5 @@ theorem add_coefs_ok (D : Dispatcher) (s1 c1 s2 c2 e : Int) (F : Term) :
         (boolT false) (ctxF F) := by
   simp only [«add_coefs/6», Erlang.erlang.«*/2_integers», Erlang.erlang.«+/2_integers», Result.ofExcept_ok,
     rok_bind, add_sign_ok, Erlang.erlang.«abs/1», Result.pure_eq_ok, boolT_false]
-  rfl
 
 end DecimalLaws

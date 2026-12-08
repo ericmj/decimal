@@ -3,9 +3,10 @@ module
 public import Lynx
 public import Elixir.Decimal
 public import Elixir.Decimal.IntegerLawsTest
-public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Basic
+public import DecimalLaws.Finite
+public import DecimalLaws.Pow10
 
 @[expose] public section
 
@@ -70,7 +71,7 @@ theorem tzal_spec (c : Int) (hc : 0 ≤ c) (n : Nat) :
           intro d
           exact hne (by rw [Int.emod_eq_zero_of_dvd d])
         simp [d]
-    · simp only [big, ↓reduceIte, pow10_spec, Lynx.Except.ok_bind]
+    · simp only [big, ↓reduceIte, pow10_nat, Lynx.Except.ok_bind]
       rw [Erlang.erlang.«rem/2_nonneg» _ _ hc (Int.pow_ne_zero (by decide))]
       simp only [Lynx.Except.ok_bind, Erlang.erlang.«==/2_integers», Int.dvd_iff_emod_eq_zero]
 
@@ -80,9 +81,7 @@ abbrev Integral (c e : Int) : Prop := c = 0 ∨ 0 ≤ e ∨ (10 : Int) ^ (-e).to
 theorem integer_q_spec (n : Nat) (s c e : Int) (hc : 0 ≤ c) :
     «integer?/1» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec s c e) =
       .ok (if Integral c e then Term.true else Term.false) := by
-  have hd : Dispatcher.ofTable Erlang.program.fun_table (n + 1) =
-      Dispatcher.step Erlang.program.fun_table (some (Dispatcher.ofTable Erlang.program.fun_table n)) := rfl
-  rw [hd, «integer?/1».eq_def]
+  rw [ofTable_succ, «integer?/1».eq_def]
   dsimp only [Dispatcher.step]
   dl_maps
   by_cases c0 : c = 0
@@ -98,23 +97,7 @@ theorem integer_q_spec (n : Nat) (s c e : Int) (hc : 0 ≤ c) :
   simp only [e0, ↓reduceIte, Erlang.erlang.«-/1_integer», Lynx.Except.ok_bind, hk, tzal_spec c hc]
   simp [Integral, c0, e0, hk]
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
-theorem test_pow10 (k : Nat) :
-    Elixir.DecimalLaws.«pow10/1» (.integer k) = .ok (.integer (10 ^ k)) := by
-  induction k with
-  | zero => rw [Elixir.DecimalLaws.«pow10/1».eq_def]; rfl
-  | succ k ih =>
-    rw [Elixir.DecimalLaws.«pow10/1».eq_def]
-    split
-    · rename_i heq; simp at heq; omega
-    simp only [Erlang.erlang.«>/2_integers», show (0 : Int) < ((k + 1 : Nat) : Int) by omega,
-      ↓reduceIte, Erlang.erlang.«-/2_integers», Lynx.Except.ok_bind]
-    have e : ((k + 1 : Nat) : Int) - 1 = (k : Int) := by omega
-    rw [e, ih]
-    simp only [Lynx.Except.ok_bind, Erlang.erlang.«*/2_integers», Term.«true», Lynx.Except.guard_ok,
-      Int.pow_succ, Int.mul_comm]
-
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem integral_spec (s c e : Int) (hc : 0 ≤ c) :
     «integral?/1» (.tuple #[.integer s, .integer c, .integer e]) =
       .ok (if Integral c e then Term.true else Term.false) := by
@@ -131,37 +114,16 @@ theorem integral_spec (s c e : Int) (hc : 0 ≤ c) :
   rw [Erlang.erlang.«rem/2_nonneg» _ _ hc (Int.pow_ne_zero (by decide))]
   simp [Integral, c0, e0, hk, Int.dvd_iff_emod_eq_zero]
 
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
-theorem finite_spec {x : Term} (h : «finite?/1» x = .ok Term.true) :
-    ∃ s c e : Int, x = .tuple #[.integer s, .integer c, .integer e] ∧ (s = 1 ∨ s = -1) ∧ 0 ≤ c := by
-  rw [«finite?/1».eq_def] at h
-  split at h
-  · rename_i s c e
-    simp only [Term.«true», Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨⟨⟨hs, hc⟩, hc0⟩, he⟩ := h
-    cases c <;> simp [Erlang.erlang.«is_integer/1»] at hc
-    cases e <;> simp [Erlang.erlang.«is_integer/1»] at he
-    rename_i c e
-    simp only [Erlang.erlang.«>=/2_integers», Term.«true»] at hc0
-    have hc0' : 0 ≤ c := by
-      by_cases q : 0 ≤ c
-      · exact q
-      · simp [q] at hc0
-    cases s <;> simp [Term.isMember, Term.equalExact_eq_decide] at hs
-    rename_i s
-    exact ⟨s, c, e, rfl, by omega, hc0'⟩
-  · simp at h
-
-open Elixir.Decimal.IntegerLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.IntegerLawsTest in
 theorem integer_value (x : Term)
     (requires : «integer_value:requires/1» x = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.apply «integer_value:ensures/1» Erlang.program.fun_table depth x = Except.ok Lynx.Term.true := by
-  obtain ⟨s, c, e, rfl, -, hc⟩ := finite_spec requires
+  obtain ⟨s, c, e, -, rfl⟩ := finite_spec requires
+  have hc : (0 : Int) ≤ c := Int.natCast_nonneg c
   refine ⟨1, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
-  have dt : «decimal/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok (dec s c e) := rfl
-  simp only [Lynx.apply_eq, «integer_value:ensures/1», dt, Lynx.Except.ok_bind, integer_q_spec n s c e hc,
+  simp only [Lynx.apply_eq, «integer_value:ensures/1», decimal_tuple, Lynx.Except.ok_bind, integer_q_spec n s c e hc,
     integral_spec s c e hc, Erlang.erlang.«==/2_self»]
 
 end DecimalLaws

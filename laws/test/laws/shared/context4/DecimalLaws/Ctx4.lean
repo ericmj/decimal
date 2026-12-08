@@ -2,7 +2,7 @@ module
 
 public import Lynx
 public import Elixir.Decimal
-public import DecimalLaws.Pure
+public import DecimalLaws.Ctx5
 
 @[expose] public section
 
@@ -12,16 +12,6 @@ set_option linter.unusedSimpArgs false
 
 namespace DecimalLaws
 open Elixir.Decimal
-
-theorem ofExcept_ok_bind (v : α) (f : α → Result β) : (Result.ofExcept (.ok v) >>= f) = f v := id rfl
-
-/-- `handle_error` followed by the match every caller makes on its reply. -/
-theorem handle_error_finish (d : Dispatcher) (L G : List String) (hL : okSigs L) (R : Term)
-    (f : Term → Result Term)
-    (hf : f (.tuple #[.atom "ok", R]) = .ok R) :
-    Writes («handle_error/4» d (atoms L) (.atom "nil") R (ctxF (atoms G)) >>= f) R := by
-  apply writes_bind (handle_error_writes d L G hL R)
-  rw [hf]; exact writes_ok R
 
 theorem ctx4_writes (d : Dispatcher) (s : Int) (c : Nat) (e : Int) (b : Bool) :
     ∃ v : Term,

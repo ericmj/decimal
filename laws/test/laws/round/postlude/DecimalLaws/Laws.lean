@@ -6,6 +6,8 @@ public import Elixir.Decimal.RoundLawsTest
 public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Round
+public import DecimalLaws.Representable
+public import DecimalLaws.Pow10
 
 @[expose] public section
 
@@ -22,39 +24,6 @@ that value reduces to arithmetic on `roundM`.
 namespace DecimalLaws
 
 open Elixir.Decimal.RoundLawsTest Elixir.DecimalLaws
-
-theorem finite_spec (x : Term) (h : «finite?/1» x = .ok Term.true) :
-    ∃ s : Int, ∃ c : Nat, ∃ e : Int, (s = 1 ∨ s = -1) ∧ x = .tuple #[.integer s, .integer c, .integer e] := by
-  unfold «finite?/1» at h
-  split at h
-  · rename_i a b c
-    simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨⟨⟨ha, hb⟩, hb0⟩, hc⟩ := h
-    cases b <;> simp [Erlang.erlang.«is_integer/1»] at hb
-    cases c <;> simp [Erlang.erlang.«is_integer/1»] at hc
-    rename_i n m
-    simp only [Erlang.erlang.«>=/2_integers»] at hb0
-    have n0 : 0 ≤ n := by by_cases h : 0 ≤ n <;> simp [h] at hb0; exact h
-    cases a <;> simp [Term.isMember, Term.equalExact_eq_decide, Term.fuel, Term.compareExact,
-      Term.Compare.compareStep] at ha
-    rename_i a
-    refine ⟨a, n.toNat, m, by omega, ?_⟩
-    simp [Int.toNat_of_nonneg n0]
-  · simp at h
-
-theorem decimal_tuple (s c e : Int) :
-    «decimal/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok (dec s c e) := id rfl
-
-theorem good_empty : GoodEnv {} := by
-  refine ⟨[], ?_⟩
-  simp only [ctxVal, lookupCtx, atoms_nil]
-  rfl
-
-theorem seq_writes (r : Result Term) (v : Term) (h : Writes r v) : Lynx.sequential r = Lynx.Outcome.ok v := by
-  obtain ⟨env', -, hr⟩ := h {} good_empty pure
-  unfold Lynx.sequential
-  rw [← bind_pure r, hr]
-  simp
 
 theorem digits_spec (c : Nat) : «digits/1» (.integer c) = .ok (.integer (ndig c)) := by
   induction c using Nat.strongRecOn with
@@ -73,22 +42,8 @@ theorem digits_spec (c : Nat) : «digits/1» (.integer c) = .ok (.integer (ndig 
       have nd : ndig c = ndig (c / 10) + 1 := by rw [ndig, ite_eq_right_of_eq_false _ _ (eq_false h)]
       rw [nd]; simp; omega
 
-theorem int_ok {t : Term} (h : Erlang.erlang.«is_integer/1» t = .ok Term.true) : ∃ k : Int, t = .integer k := by
-  cases t <;> simp [Erlang.erlang.«is_integer/1»] at h
-  exact ⟨_, rfl⟩
-
 theorem cmp_true {b : Bool} (h : (Except.ok (boolT b) : Except Exception Term) = .ok Term.true) : b = true := by
   cases b <;> simp_all [boolT]
-
-theorem representable_spec {s c e : Int}
-    (h : «representable?/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok Term.true) :
-    c < 10 ^ 34 ∧ -6176 ≤ e ∧ e ≤ 6111 := by
-  simp only [«representable?/1», Term.true, Lynx.Except.andAlso_eq_true, cmp_lt, cmp_ge, cmp_le] at h
-  obtain ⟨⟨⟨-, h1⟩, h2⟩, h3⟩ := h
-  have := cmp_true h1; have := cmp_true h2; have := cmp_true h3
-  simp only [decide_eq_true_eq] at *
-  refine ⟨?_, by omega, by omega⟩
-  simpa using ‹c < 10000000000000000000000000000000000›
 
 theorem roundable_spec (x n : Term) (h : «roundable?/2» x n = .ok Term.true) :
     ∃ (s : Int) (c : Nat) (e k : Int), x = .tuple #[.integer s, .integer c, .integer e] ∧ n = .integer k ∧
@@ -99,15 +54,10 @@ theorem roundable_spec (x n : Term) (h : «roundable?/2» x n = .ok Term.true) :
   · rename_i x0 a b cc
     simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
     obtain ⟨⟨⟨⟨hr, hi⟩, h1⟩, h2⟩, hd⟩ := h
-    have hf : «finite?/1» (.tuple #[a, b, cc]) = .ok Term.true := by
-      unfold «representable?/1» at hr
-      simp only [Term.true, Lynx.Except.andAlso_eq_true] at hr
-      exact hr.1.1.1
-    obtain ⟨s, c, e, hs, hx⟩ := finite_spec _ hf
+    obtain ⟨s, c, e, hs, r1, r2, r3, hx⟩ := representable_spec hr
     simp only [Term.tuple.injEq, List.cons.injEq, and_true] at hx
     obtain ⟨rfl, rfl, rfl⟩ := hx
-    obtain ⟨k, rfl⟩ := int_ok hi
-    obtain ⟨r1, r2, r3⟩ := representable_spec hr
+    obtain ⟨k, rfl⟩ := is_integer_spec hi
     simp only [cmp_ge, cmp_le] at h1 h2
     have h1 := cmp_true h1; have h2 := cmp_true h2
     simp only [digits_spec, Lynx.Except.ok_bind, Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers»,
@@ -223,15 +173,6 @@ theorem round_idempotent (x n mode : Term)
   apply writes_bind (round_first d m s c e k h1 h2 hfit)
   simp
   exact writes_ok _
-
-theorem test_pow10 (n : Nat) : «pow10/1» (.integer n) = .ok (.integer ((10 : Int) ^ n)) := by
-  induction n with
-  | zero => rw [«pow10/1».eq_def]; rfl
-  | succ n ih =>
-    rw [«pow10/1».eq_def]
-    split
-    · rename_i h; simp at h; omega
-    · simp [ih, Int.pow_succ, Int.mul_comm]
 
 theorem signed_spec (s c e b : Int) (h : b ≤ e) :
     «signed/2» (dec s c e) (.integer b) = .ok (.integer (s * c * 10 ^ (e - b).toNat)) := by

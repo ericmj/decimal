@@ -9,6 +9,15 @@ open Lynx
 
 set_option linter.unusedSimpArgs false
 
+/-!
+The digit counts and powers of ten `Decimal` computes. `ndig` is the number of
+decimal digits of a natural number, `pow10/1` is `10 ^ n` for every natural
+`n`, and `coef_length/1` is `ndig` for every natural coefficient: a ladder of
+literal comparisons below `10 ^ 18`, and above it
+`integer_decimal_digit_count/2`, which moves its estimate from the bit length
+one digit at a time towards `ndig`.
+-/
+
 namespace DecimalLaws
 
 /-- The number of decimal digits of a natural number, `1` for `0`. -/
@@ -52,9 +61,24 @@ theorem ndig_eq (c k : Nat) (pos : 1 ≤ c) (lo : 10 ^ (k - 1) ≤ c) (hi : c < 
   have := ndig_pos c
   omega
 
-end DecimalLaws
+theorem ndig_le_of_lt (c d : Nat) (one : 1 ≤ d) (h : c < 10 ^ d) : ndig c ≤ d := by
+  by_cases c0 : c = 0
+  · subst c0; unfold ndig; simp; omega
+  · exact (lt_pow_iff c d (by omega)).mp h
 
-namespace DecimalLaws
+theorem ndig_mul (c k : Nat) (pos : 1 ≤ c) : ndig (c * 10 ^ k) = ndig c + k := by
+  have lo := ndig_le c pos
+  have hi := ndig_lt c
+  have one := ndig_pos c
+  have pk : 0 < 10 ^ k := Nat.pos_of_ne_zero (by simp)
+  apply ndig_eq
+  · exact Nat.le_trans pos (Nat.le_mul_of_pos_right _ pk)
+  · have : ndig c + k - 1 = (ndig c - 1) + k := by omega
+    rw [this, Nat.pow_add]
+    exact Nat.mul_le_mul_right _ lo
+  · rw [Nat.pow_add]
+    exact Nat.mul_lt_mul_of_pos_right hi pk
+
 open Elixir.Decimal
 
 def chkInt (r : Except Exception Term) (v : Int) : Bool :=
@@ -76,10 +100,6 @@ theorem pow10_small (n : Nat) (h : n < 105) :
   revert n
   decide +kernel
 
-end DecimalLaws
-
-namespace DecimalLaws
-open Elixir.Decimal
 
 theorem band_one (n : Nat) : Erlang.erlang.«band/2» (.integer n) (.integer 1) = .ok (.integer (n % 2 : Nat)) := by
   have := Erlang.erlang.«band/2_mask» (n : Int) 1 (by omega)
@@ -113,10 +133,6 @@ theorem pow10_nat (n : Nat) : «pow10/1» (.integer n) = .ok (.integer (10 ^ n))
 termination_by n
 decreasing_by omega
 
-end DecimalLaws
-
-namespace DecimalLaws
-open Elixir.Decimal
 
 theorem pow10_int (n : Int) (h : 0 ≤ n) : «pow10/1» (.integer n) = .ok (.integer (10 ^ n.toNat)) := by
   obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le h
@@ -153,10 +169,6 @@ theorem idc2 (c : Nat) (pos : 1 ≤ c) (d : Nat) :
 termination_by (ndig c - d) + (d - ndig c)
 decreasing_by all_goals omega
 
-end DecimalLaws
-
-namespace DecimalLaws
-open Elixir.Decimal
 
 theorem bit_length_pos (c : Nat) : ∃ b : Int, 1 ≤ b ∧ «bit_length/1» (.integer c) = .ok (.integer b) := by
   obtain ⟨bytes, ne, enc, _⟩ := Erlang.binary.encode_unsigned_bytes c
@@ -188,10 +200,6 @@ theorem bit_length_pos (c : Nat) : ∃ b : Int, 1 ≤ b ∧ «bit_length/1» (.i
   · simp [*]; first | omega | (refine ⟨_, ?_, rfl⟩; omega)
   simp [*]; first | omega | (refine ⟨_, ?_, rfl⟩; omega)
 
-end DecimalLaws
-
-namespace DecimalLaws
-open Elixir.Decimal
 
 theorem idc1 (c : Nat) (pos : 1 ≤ c) :
     «integer_decimal_digit_count/1» (.integer c) = .ok (.integer (ndig c)) := by

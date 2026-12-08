@@ -6,6 +6,7 @@ public import Elixir.Decimal.AddLawsTest
 public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Add
+public import DecimalLaws.Finite
 
 @[expose] public section
 
@@ -16,44 +17,16 @@ set_option linter.unusedSimpArgs false
 namespace DecimalLaws
 open Elixir.Decimal.AddLawsTest Elixir.DecimalLaws
 
-theorem finite_spec (x : Term) (h : «finite?/1» x = .ok Term.true) :
-    ∃ s : Int, ∃ c : Nat, ∃ e : Int, (s = 1 ∨ s = -1) ∧ x = .tuple #[.integer s, .integer c, .integer e] := by
-  unfold «finite?/1» at h
-  split at h
-  · rename_i a b c
-    simp only [Term.true, Lynx.Except.andAlso_eq_true] at h
-    obtain ⟨⟨⟨ha, hb⟩, hb0⟩, hc⟩ := h
-    cases b <;> simp [Erlang.erlang.«is_integer/1»] at hb
-    cases c <;> simp [Erlang.erlang.«is_integer/1»] at hc
-    rename_i n m
-    simp only [Erlang.erlang.«>=/2_integers»] at hb0
-    have n0 : 0 ≤ n := by by_cases h : 0 ≤ n <;> simp [h] at hb0; exact h
-    cases a <;> simp [Term.isMember, Term.equalExact_eq_decide, Term.fuel, Term.compareExact,
-      Term.Compare.compareStep] at ha
-    rename_i a
-    refine ⟨a, n.toNat, m, by omega, ?_⟩
-    simp [Int.toNat_of_nonneg n0]
-  · simp at h
-
-theorem decimal_tuple (s c e : Int) :
-    «decimal/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok (dec s c e) := id rfl
-
-theorem good_empty : GoodEnv {} := by
-  refine ⟨[], ?_⟩
-  simp only [ctxVal, lookupCtx, atoms_nil]
-  rfl
-
 theorem add_commutative (x y : Term) (requires : «add_commutative:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «add_commutative:ensures/2» Erlang.program.fun_table depth x y) =
         Lynx.Outcome.ok Lynx.Term.true := by
   simp only [«add_commutative:requires/2», Term.true, Lynx.Except.andAlso_eq_true] at requires
-  obtain ⟨s1, c1, e1, -, rfl⟩ := finite_spec x requires.1
-  obtain ⟨s2, c2, e2, -, rfl⟩ := finite_spec y requires.2
+  obtain ⟨s1, c1, e1, -, rfl⟩ := finite_spec requires.1
+  obtain ⟨s2, c2, e2, -, rfl⟩ := finite_spec requires.2
   refine ⟨1, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
-  have hD : (Dispatcher.ofTable Erlang.program.fun_table (n + 1)).inner =
-      some (Dispatcher.ofTable Erlang.program.fun_table n) := rfl
+  have hD := ofTable_inner Erlang.program.fun_table n
   obtain ⟨v, -, hv⟩ := ctx4_writes (Dispatcher.ofTable Erlang.program.fun_table n)
     (addM s1 c1 e1 s2 c2 e2).1 (addM s1 c1 e1 s2 c2 e2).2.1 (addM s1 c1 e1 s2 c2 e2).2.2.1
     (addM s1 c1 e1 s2 c2 e2).2.2.2
@@ -68,9 +41,6 @@ theorem add_commutative (x y : Term) (requires : «add_commutative:requires/2» 
   rw [r1]
   rw [r2]
   simp
-
-/-- The sign of a nonzero sum. -/
-def sgn (v : Int) : Int := if v < 0 then -1 else 1
 
 theorem sum_tuple (s1 c1 s2 c2 e : Int) (h : s1 * c1 + s2 * c2 ≠ 0) :
     «sum/2» (.tuple #[.integer s1, .integer c1, .integer e]) (.tuple #[.integer s2, .integer c2, .integer e]) =
@@ -99,13 +69,6 @@ theorem addM_exact (s1 : Int) (c1 : Nat) (s2 : Int) (c2 : Nat) (e : Int) (hs1 : 
     · have n : s1 * ↑c1 + s2 * ↑c2 < 0 := by omega
       simp [p, n]
 
-theorem of_ite_true {p : Prop} [Decidable p]
-    (h : Except.ok (if p then Term.true else Term.false) = (Except.ok (Term.atom "true") : Except Exception Term)) :
-    p := by
-  by_cases hp : p
-  · exact hp
-  · simp [hp] at h
-
 theorem sum_zero (s1 c1 s2 c2 e : Int) (h : s1 * c1 + s2 * c2 = 0) :
     «sum/2» (.tuple #[.integer s1, .integer c1, .integer e]) (.tuple #[.integer s2, .integer c2, .integer e]) =
       .ok (.atom "zero") := by
@@ -119,8 +82,8 @@ theorem add_exact (x y : Term) (requires : «add_exact:requires/2» x y = .ok Te
         Lynx.Outcome.ok Lynx.Term.true := by
   simp only [«add_exact:requires/2», Term.true, Lynx.Except.andAlso_eq_true] at requires
   obtain ⟨⟨⟨⟨fx, fy⟩, he⟩, hz⟩, hr⟩ := requires
-  obtain ⟨s1, c1, e1, hs1, rfl⟩ := finite_spec x fx
-  obtain ⟨s2, c2, e2, hs2, rfl⟩ := finite_spec y fy
+  obtain ⟨s1, c1, e1, hs1, rfl⟩ := finite_spec fx
+  obtain ⟨s2, c2, e2, hs2, rfl⟩ := finite_spec fy
   simp [Erlang.erlang.«element/2»] at he
   subst he
   have hv : s1 * (c1 : Int) + s2 * c2 ≠ 0 := by
@@ -136,8 +99,7 @@ theorem add_exact (x y : Term) (requires : «add_exact:requires/2» x y = .ok Te
   have hhi' := of_ite_true hhi
   refine ⟨1, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
-  have hD : (Dispatcher.ofTable Erlang.program.fun_table (n + 1)).inner =
-      some (Dispatcher.ofTable Erlang.program.fun_table n) := rfl
+  have hD := ofTable_inner Erlang.program.fun_table n
   have am := addM_exact s1 c1 s2 c2 e1 hs1 hs2 hv
   obtain ⟨w, hw, hwr⟩ := ctx4_writes (Dispatcher.ofTable Erlang.program.fun_table n)
     (sgn (s1 * c1 + s2 * c2)) (s1 * (c1 : Int) + s2 * c2).natAbs e1 false

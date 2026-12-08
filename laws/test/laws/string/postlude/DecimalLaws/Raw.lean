@@ -22,18 +22,17 @@ theorem check_raw_code (s : Int) (c : Nat) (e : Int) (hc : c < 10 ^ 34) (he : -6
       .ok (.atom "nil") := by
   have L2 : (dg c).length ≤ 34 := dg_len_le c 34 (by decide) hc
   have L3 : (dg e.natAbs).length ≤ 4 := dg_len_le _ 4 (by decide) (by omega)
-  simp [Elixir.Decimal.«check_to_string_max_digits!/3», Elixir.Decimal.«to_string_digit_count/2», dec,
-    Term.getMapKeys, coef_length_code c hc]
+  simp [Elixir.Decimal.«check_to_string_max_digits!/3», Elixir.Decimal.«to_string_digit_count/2»,
+    Term.getMapKeys, coef_length_code c]
   by_cases e0 : e = 0
   · simp (disch := omega) [e0, ite_f]
-  · have : e.natAbs < 10 ^ 34 := by omega
-    simp (disch := omega) [e0, ite_f, Elixir.Decimal.«integer_digit_count/1», Erlang.erlang.«abs/1»,
-      coef_length_code _ this]
+  · simp (disch := omega) [e0, ite_f, Elixir.Decimal.«integer_digit_count/1», Erlang.erlang.«abs/1»,
+      coef_length_code _]
 
 theorem do_to_string_raw_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e : Int) (hc : c < 10 ^ 34) :
     Elixir.Decimal.«do_to_string/2» (dec s c e) (.atom "raw") = .ok (bin (sgnB s ++ rbody c e)) := by
   rw [Elixir.Decimal.«do_to_string/2».eq_def]
-  simp [dec, Term.getMapKeys, integer_to_decimal_binary_code c hc]
+  simp [Term.getMapKeys, integer_to_decimal_binary_code c hc]
   rcases hs with rfl | rfl <;> by_cases e0 : e = 0 <;>
     simp [rbody, sgnB, e0, integer_to_binary_int] <;> apply iolist_bin <;>
     simp [Term.list, iodata_cons_int, iodata_nil, iodata_bin, iodata_cons_bin, iodata_cons_cons, iodata_cons_raw,
@@ -43,7 +42,7 @@ theorem to_string_raw_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e : Int)
     (he : -6144 ≤ e ∧ e ≤ 6144) :
     Elixir.Decimal.«to_string/2» (dec s c e) (.atom "raw") = .ok (bin (sgnB s ++ rbody c e)) := by
   have keys : Term.getMapKeys [.atom "__struct__"] (dec s c e) = [.atom "Elixir.Decimal"] := by
-    simp [dec, Term.getMapKeys]
+    simp [Term.getMapKeys]
   simp [Elixir.Decimal.«to_string/2», keys, check_raw_code s c e hc he, do_to_string_raw_code s hs c e hc]
 
 theorem parse_rbody (d : Dispatcher) (c : Nat) (e : Int) (hc : c < 10 ^ 34) (he : -6144 ≤ e ∧ e ≤ 6144) :
@@ -79,17 +78,16 @@ theorem rbody_cons (c : Nat) (e : Int) : ∃ b r, rbody c e = b :: r ∧ isDig b
   obtain ⟨b, r, hds, hb⟩ := dg_head c
   exact ⟨b, r ++ (if e = 0 then [] else 69 :: itb e), by simp [rbody, hds], hb⟩
 
-open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
+open Elixir.Decimal.StringLawsTest in
 theorem parse_to_string_raw (x : Term) (requires : «parse_to_string_raw:requires/1» x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.apply «parse_to_string_raw:ensures/1» Erlang.program.fun_table depth x = .ok Term.true := by
   obtain ⟨s, c, e, rfl, hs, hc, he⟩ := req_facts x requires
   refine ⟨0, fun depth _ => ?_⟩
-  have dm : «decimal/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok (dec s c e) := rfl
   obtain ⟨b, r, hbr, hb⟩ := rbody_cons c e
   have hp := parse_rbody (Dispatcher.ofTable Erlang.program.fun_table depth) c e hc he
   rw [hbr] at hp
-  simp only [Lynx.apply_eq, «parse_to_string_raw:ensures/1», dm, Lynx.Except.ok_bind,
+  simp only [Lynx.apply_eq, «parse_to_string_raw:ensures/1», decimal_tuple, Lynx.Except.ok_bind,
     to_string_raw_code s hs c e hc he, hbr, parse_signed _ s hs c e b r hb hp]
   exact Erlang.erlang.«==/2_self» _
 

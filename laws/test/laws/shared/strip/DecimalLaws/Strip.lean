@@ -2,7 +2,6 @@ module
 
 public import Lynx
 public import Elixir.Decimal
-public import DecimalLaws.Digits
 
 @[expose] public section
 
@@ -25,17 +24,18 @@ termination_by c
 decreasing_by omega
 
 theorem strip_spec (c : Nat) (e : Int) (pos : 0 < c) :
-    ∃ k : Nat, c = (strip c e).1 * 10 ^ k ∧ (strip c e).2 = e + k ∧ 0 < (strip c e).1 := by
+    ∃ k : Nat, c = (strip c e).1 * 10 ^ k ∧ (strip c e).2 = e + k ∧
+      (strip c e).1 % 10 ≠ 0 ∧ 0 < (strip c e).1 := by
   induction c using Nat.strongRecOn generalizing e with
   | ind c ih =>
     rw [strip]
     rw [ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
     split
-    · obtain ⟨k, h1, h2, h4⟩ := ih (c / 10) (by omega) (e + 1) (by omega)
-      refine ⟨k + 1, ?_, ?_, h4⟩
+    · obtain ⟨k, h1, h2, h3, h4⟩ := ih (c / 10) (by omega) (e + 1) (by omega)
+      refine ⟨k + 1, ?_, ?_, h3, h4⟩
       · rw [Nat.pow_succ, ← Nat.mul_assoc, ← h1]; omega
       · rw [h2]; push_cast; omega
-    · exact ⟨0, by simp, by simp, pos⟩
+    · exact ⟨0, by simp, by simp, by assumption, pos⟩
 
 theorem strip_mul (q : Nat) (pos : 0 < q) (k : Nat) (e : Int) :
     strip (q * 10 ^ k) e = strip q (e + k) := by

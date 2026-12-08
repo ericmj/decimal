@@ -2,7 +2,7 @@ module
 
 public import Lynx
 public import Elixir.Decimal
-public import DecimalLaws.Code
+public import DecimalLaws.Pure
 
 @[expose] public section
 
@@ -11,7 +11,7 @@ open Lynx
 set_option linter.unusedSimpArgs false
 
 /-!
-`context/5` with the signals and digit count `round/3` passes it: a value that
+`context/5` with the signals and digit count its callers pass it: a value that
 fits the precision and whose exponent is within the context is returned as is,
 with only the given signals and, below emin, Subnormal recorded.
 -/
@@ -19,8 +19,6 @@ with only the given signals and, below emin, Subnormal recorded.
 namespace DecimalLaws
 
 open Elixir.Decimal
-
-theorem ofExcept_ok_bind (v : α) (f : α → Result β) : (Result.ofExcept (.ok v) >>= f) = f v := id rfl
 
 /-- `handle_error` followed by the match every caller makes on its reply. -/
 theorem handle_error_finish (d : Dispatcher) (L G : List String) (hL : okSigs L) (R : Term)
@@ -60,14 +58,6 @@ theorem isMember_int_bool (n : Int) :
 theorem isMember_nil_bool : (Term.atom "nil").isMember [Term.atom "false", Term.atom "nil"] = .atom "true" := by
   simp [Term.isMember, atom_equalExact]
 
-theorem rguard_tt {α : Type} (body next : Unit → Result α) :
-    Result.guard (.ok (.atom "true")) body next = body () := by
-  simp
-
-theorem rguard_ff {α : Type} (body next : Unit → Result α) :
-    Result.guard (.ok (.atom "false")) body next = next () := by
-  simp
-
 theorem rand_bool (a b : Bool) :
     (Result.ok (boolT a) : Result Term).andAlso (Result.ok (boolT b)) = Result.ok (boolT (a && b)) := by
   cases a <;> cases b <;> rfl
@@ -93,7 +83,7 @@ theorem ctx5_writes (d : Dispatcher) (s : Int) (c : Nat) (e : Int) (L : List Str
       split
       · rename_i heq; simp at heq; omega
     all_goals
-      simp only [dec_keys3, ctx_keys_struct, rguard_tt, rguard_ff, isMember_int_bool, isMember_nil_bool, String.reduceEq, decide_false, decide_true, Bool.false_eq_true, ite_false, ite_true,
+      simp only [dec_keys3, ctx_keys_struct, rguard_true, rguard_false, isMember_int_bool, isMember_nil_bool, String.reduceEq, decide_false, decide_true, Bool.false_eq_true, ite_false, ite_true,
         coef_length_nat, Result.ofExcept_ok, rok_bind, Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers»,
         ctx_keys_precision, ctx_keys_emax, ctx_keys_emin, Result.pure_eq_ok, cmp_le, above_emax_int, below_emin_int,
         not_bool, ctx_keys_rounding, rand_bool]

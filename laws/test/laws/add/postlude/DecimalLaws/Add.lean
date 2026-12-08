@@ -58,18 +58,6 @@ theorem dec_keys_coef_sign (s c e : Int) :
     Term.getMapKeys [.atom "__struct__", .atom "coef", .atom "sign"] (dec s c e) =
       [.atom "Elixir.Decimal", .integer c, .integer s] := id rfl
 
-theorem rand_bool (a b : Bool) :
-    (Result.ok (boolT a) : Result Term).andAlso (Result.ok (boolT b)) = Result.ok (boolT (a && b)) := by
-  cases a <;> cases b <;> rfl
-
-theorem writes_ctx_get (D : Dispatcher) (body : Term → Result Term) (v : Term)
-    (h : ∀ G, Writes (body (ctxF (atoms G))) v) :
-    Writes (Elixir.Decimal.Context.«get/0» D >>= body) v := by
-  intro env good k
-  obtain ⟨G, hG⟩ := good
-  rw [bind_assoc, ctx_get_bind, Result.get_continuation_apply, hG]
-  exact h G env ⟨G, hG⟩ k
-
 theorem add_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (c1 : Nat) (e1 s2 : Int)
     (c2 : Nat) (e2 : Int) (v : Term)
     (hv : ∀ G, Writes («context/4» D' (dec (addM s1 c1 e1 s2 c2 e2).1 (addM s1 c1 e1 s2 c2 e2).2.1

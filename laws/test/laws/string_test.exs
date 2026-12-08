@@ -14,7 +14,7 @@ defmodule Decimal.StringLawsTest do
     termination_suffix &Decimal.integer_to_decimal_iodata/3, ~LEAN"partial_fixpoint"
     termination_suffix &Decimal.do_to_string/2, ~LEAN"partial_fixpoint"
 
-    postlude "string/postlude"
+    postlude ["shared/common", "shared/digits", "shared/finite", "string/postlude"]
 
     law parse_to_string(x),
       requires: finite?(x) and elem(x, 1) < max_coef() and abs(elem(x, 2)) <= 6144,
