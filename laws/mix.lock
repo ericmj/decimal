@@ -1,0 +1,3 @@
+%{
+  "lynx": {:git, "https://github.com/josevalim/lynx.git", "3831b18891e1ac48dff25ae0f3874438b13b0311", [ref: "3831b18891e1ac48dff25ae0f3874438b13b0311"]},
+}
