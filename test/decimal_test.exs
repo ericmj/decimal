@@ -755,7 +755,7 @@ defmodule DecimalTest do
     assert Decimal.rem(~d"3.6", ~d"1.3") == d(1, 10, -1)
 
     assert Decimal.rem(~d"-inf", ~d"-2") == d(-1, 0, 0)
-    assert Decimal.rem(~d"5", ~d"-inf") == d(1, :inf, 0)
+    assert Decimal.rem(~d"5", ~d"-inf") == d(1, 5, 0)
     assert Decimal.rem(~d"nan", ~d"2") == d(1, :NaN, 0)
 
     assert_raise Error, fn ->
@@ -765,6 +765,16 @@ defmodule DecimalTest do
     assert_raise Error, fn ->
       Decimal.rem(~d"0", ~d"-0")
     end
+  end
+
+  test "rem/2 and div_rem/2 with an infinite divisor return the dividend as the remainder" do
+    assert Decimal.rem(~d"5", ~d"inf") == d(1, 5, 0)
+    assert Decimal.rem(~d"-5.00", ~d"inf") == d(-1, 500, -2)
+    assert Decimal.rem(~d"-0.00", ~d"-inf") == d(-1, 0, -2)
+    assert Decimal.div_rem(~d"5", ~d"inf") == {d(1, 0, 0), d(1, 5, 0)}
+    assert Decimal.div_rem(~d"5.00", ~d"-inf") == {d(-1, 0, -2), d(1, 500, -2)}
+    assert Decimal.div_rem(~d"-0", ~d"inf") == {d(-1, 0, 0), d(-1, 0, 0)}
+    assert Context.get().flags == []
   end
 
   test "div_int/2, rem/2 and div_rem/2 with a dividend smaller than the divisor" do

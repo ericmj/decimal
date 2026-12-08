@@ -1095,11 +1095,7 @@ defmodule Decimal do
 
   def rem(%Decimal{sign: sign1, coef: :inf}, %Decimal{}), do: %Decimal{sign: sign1, coef: 0}
 
-  def rem(%Decimal{sign: sign1}, %Decimal{coef: :inf} = num2) do
-    # TODO: Subnormal
-    # exponent?
-    %{num2 | sign: sign1}
-  end
+  def rem(%Decimal{} = num1, %Decimal{coef: :inf}), do: context(num1)
 
   def rem(%Decimal{coef: 0}, %Decimal{coef: 0}),
     do: error(:invalid_operation, "0 / 0", %Decimal{coef: :NaN})
@@ -1169,7 +1165,7 @@ defmodule Decimal do
     sign = if sign1 == sign2, do: 1, else: -1
     # TODO: Subnormal
     # exponent?
-    {context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2}), %{num2 | sign: sign1}}
+    {context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2}), context(num1)}
   end
 
   def div_rem(%Decimal{coef: 0}, %Decimal{coef: 0}) do

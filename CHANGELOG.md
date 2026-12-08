@@ -9,6 +9,11 @@
   zeros of an integer written without a fraction no longer count toward
   `:max_digits`; they count toward the exponent.
 
+* Fix `Decimal.rem/2` and `Decimal.div_rem/2` returning ±Infinity as the
+  remainder of a finite number divided by ±Infinity (e.g.
+  `Decimal.rem(5, "Infinity")`). The remainder is now the dividend, with its
+  sign, as the General Decimal Arithmetic spec defines it.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
