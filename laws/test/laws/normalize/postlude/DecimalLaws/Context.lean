@@ -4,6 +4,7 @@ public import Lynx
 public import DecimalLaws.Digits
 public import DecimalLaws.Code
 public import Elixir.Decimal.NormalizeLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 
 @[expose] public section

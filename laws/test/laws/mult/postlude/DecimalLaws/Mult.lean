@@ -3,6 +3,7 @@ module
 public import Lynx
 public import Elixir.Decimal
 public import Elixir.Decimal.MultLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Run
 
@@ -35,7 +36,7 @@ theorem mult_code (n : Nat) (s1 c1 e1 s2 c2 e2 : Int) :
     Erlang.erlang.«+/2_integers», Lynx.Result.pure_eq_ok]
   by_cases h : s1 = s2 <;> simp only [h, ↓reduceIte, Lynx.Term.«true», Lynx.Term.«false», rbind_ok]
 
-open Elixir.Decimal.MultLawsTest in
+open Elixir.Decimal.MultLawsTest Elixir.DecimalLaws in
 theorem finite_spec {x : Term} (h : «finite?/1» x = .ok Term.true) :
     ∃ s c e : Int, x = .tuple #[.integer s, .integer c, .integer e] ∧ (s = 1 ∨ s = -1) ∧ 0 ≤ c := by
   rw [«finite?/1».eq_def] at h
@@ -56,13 +57,13 @@ theorem finite_spec {x : Term} (h : «finite?/1» x = .ok Term.true) :
     exact ⟨s, c, e, rfl, by omega, hc0'⟩
   · simp at h
 
-open Elixir.Decimal.MultLawsTest in
+open Elixir.Decimal.MultLawsTest Elixir.DecimalLaws in
 theorem decimal_tuple (s c e : Int) :
     «decimal/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok (dec s c e) := rfl
 
 theorem good_fresh : Good {} := ⟨[], rfl⟩
 
-open Elixir.Decimal.MultLawsTest in
+open Elixir.Decimal.MultLawsTest Elixir.DecimalLaws in
 theorem mult_commutative (x y : Term)
     (requires : «mult_commutative:requires/2» x y = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -90,13 +91,13 @@ theorem mult_commutative (x y : Term)
   rw [h2]
   simp
 
-open Elixir.Decimal.MultLawsTest in
+open Elixir.Decimal.MultLawsTest Elixir.DecimalLaws in
 theorem product_tuple (s1 c1 e1 s2 c2 e2 : Int) :
     «product/2» (.tuple #[.integer s1, .integer c1, .integer e1])
       (.tuple #[.integer s2, .integer c2, .integer e2]) =
         .ok (.tuple #[.integer (s1 * s2), .integer (c1 * c2), .integer (e1 + e2)]) := rfl
 
-open Elixir.Decimal.MultLawsTest in
+open Elixir.Decimal.MultLawsTest Elixir.DecimalLaws in
 theorem representable_spec {s c e : Int}
     (h : «representable?/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok Term.true) :
     c < 10 ^ 34 ∧ -6176 ≤ e ∧ e ≤ 6111 := by
@@ -114,7 +115,7 @@ theorem representable_spec {s c e : Int}
     · exact q
     · simp [q] at h3
 
-open Elixir.Decimal.MultLawsTest in
+open Elixir.Decimal.MultLawsTest Elixir.DecimalLaws in
 theorem mult_exact (x y : Term)
     (requires : «mult_exact:requires/2» x y = Except.ok Lynx.Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →

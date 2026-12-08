@@ -2,6 +2,7 @@ module
 
 public import DecimalLaws.Parse
 public import Elixir.Decimal.StringLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 
 @[expose] public section
@@ -186,7 +187,7 @@ theorem body_cons (c : Nat) (e : Int) : ∃ b r, body c e = b :: r ∧ isDig b :
     simp only [body, e0, near, one, ↓reduceIte]
     rw [hds]; simp
 
-open Elixir.Decimal.StringLawsTest in
+open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
 theorem req_facts (x : Term) (h : «parse_to_string:requires/1» x = .ok Term.true) :
     ∃ (s : Int) (c : Nat) (e : Int), x = .tuple #[.integer s, .integer c, .integer e] ∧ (s = 1 ∨ s = -1) ∧
       c < 10 ^ 34 ∧ -6144 ≤ e ∧ e ≤ 6144 := by
@@ -212,7 +213,7 @@ theorem req_facts (x : Term) (h : «parse_to_string:requires/1» x = .ok Term.tr
     · exact ⟨-1, c.toNat, e, by rw [tc], by simp, by omega, by omega, by omega⟩
   · simp at hf
 
-open Elixir.Decimal.StringLawsTest in
+open Elixir.Decimal.StringLawsTest Elixir.DecimalLaws in
 theorem parse_to_string (x : Term) (requires : «parse_to_string:requires/1» x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.apply «parse_to_string:ensures/1» Erlang.program.fun_table depth x = .ok Term.true := by

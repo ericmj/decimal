@@ -2,6 +2,7 @@ module
 
 public import DecimalLaws.Digits
 public import Elixir.Decimal.CompareLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 
 @[expose] public section
@@ -111,11 +112,11 @@ theorem compare_code (D D' : Dispatcher) (hD : D.inner = some D') (s1 s2 : Int)
     · exact cmp_same _ D' rfl (-1) (.inr rfl) k1 k2 e1 e2
 
 theorem test_pow10_code (n : Nat) :
-    Elixir.Decimal.CompareLawsTest.«pow10/1» (.integer n) = .ok (.integer ((10 ^ n : Nat) : Int)) := by
+    Elixir.DecimalLaws.«pow10/1» (.integer n) = .ok (.integer ((10 ^ n : Nat) : Int)) := by
   induction n with
-  | zero => rw [Elixir.Decimal.CompareLawsTest.«pow10/1».eq_def]; rfl
+  | zero => rw [Elixir.DecimalLaws.«pow10/1».eq_def]; rfl
   | succ n ih =>
-    rw [Elixir.Decimal.CompareLawsTest.«pow10/1».eq_def]
+    rw [Elixir.DecimalLaws.«pow10/1».eq_def]
     simp only [gt_int, guard_tb, show (0 : Int) < ((n + 1 : Nat) : Int) by omega, ↓reduceIte, sub_int,
       Lynx.Except.ok_bind]
     rw [show ((n + 1 : Nat) : Int) - 1 = (n : Int) by omega]
@@ -124,20 +125,20 @@ theorem test_pow10_code (n : Nat) :
     omega
 
 theorem value_compare_code (s1 s2 : Int) (c1 c2 : Nat) (e1 e2 : Int) :
-    Elixir.Decimal.CompareLawsTest.«value_compare/2» (dec s1 c1 e1) (dec s2 c2 e2) =
+    Elixir.DecimalLaws.«value_compare/2» (dec s1 c1 e1) (dec s2 c2 e2) =
       .ok (ordAtom (icmp (s1 * (c1 * ((10 ^ (e1 - e2).toNat : Nat) : Int)))
         (s2 * (c2 * ((10 ^ (e2 - e1).toNat : Nat) : Int))))) := by
-  rw [Elixir.Decimal.CompareLawsTest.«value_compare/2»]
+  rw [Elixir.DecimalLaws.«value_compare/2»]
   dl_maps
   simp only [min_int, mul_int, sub_int, Lynx.Except.ok_bind]
   rw [show e1 - min e1 e2 = ((e1 - e2).toNat : Int) by omega,
     show e2 - min e1 e2 = ((e2 - e1).toNat : Int) by omega]
-  simp only [test_pow10_code, Lynx.Except.ok_bind, mul_int, Elixir.Decimal.CompareLawsTest.«integer_compare/2»,
+  simp only [test_pow10_code, Lynx.Except.ok_bind, mul_int, Elixir.DecimalLaws.«integer_compare/2»,
     lt_int, gt_int, guard_tb, Lynx.Except.pure_eq_ok, icmp]
   rw [Int.mul_assoc, Int.mul_assoc]
   (repeat' split) <;> simp only [ordAtom, Except.ok.injEq, Term.atom.injEq, String.reduceEq] <;> omega
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem finite_spec {x : Term} (h : «finite?/1» x = .ok Term.true) :
     ∃ s : Int, ∃ c : Nat, ∃ e : Int, (s = 1 ∨ s = -1) ∧ x = .tuple #[.integer s, .integer c, .integer e] := by
   rw [«finite?/1».eq_def] at h
@@ -160,10 +161,10 @@ theorem finite_spec {x : Term} (h : «finite?/1» x = .ok Term.true) :
   · simp at h
 
 theorem test_decimal_code (s c e : Int) :
-    Elixir.Decimal.CompareLawsTest.«decimal/1» (.tuple #[.integer s, .integer c, .integer e]) =
+    Elixir.DecimalLaws.«decimal/1» (.tuple #[.integer s, .integer c, .integer e]) =
       .ok (dec s c e) := id rfl
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem requires_spec {x y : Term}
     (h : Lynx.Except.andAlso («finite?/1» x) («finite?/1» y) true = .ok Term.true) :
     (∃ s : Int, ∃ c : Nat, ∃ e : Int, (s = 1 ∨ s = -1) ∧ x = .tuple #[.integer s, .integer c, .integer e]) ∧
@@ -171,7 +172,7 @@ theorem requires_spec {x y : Term}
   simp only [Term.«true», Except.andAlso_eq_true] at h
   exact ⟨finite_spec h.1, finite_spec h.2⟩
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem compare_value (x y : Term) (requires : «compare_value:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «compare_value:ensures/2» Erlang.program.fun_table depth x y) =
@@ -182,7 +183,7 @@ theorem compare_value (x y : Term) (requires : «compare_value:requires/2» x y 
     Lynx.Result.ok_bind, compare_code _ _ (ofTable_inner _ n) s1 s2 hs1 hs2, value_compare_code,
     ordAtom_eq_self, Lynx.sequential_ok]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem equal_compare (x y : Term) (requires : «equal_compare:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «equal_compare:ensures/2» Erlang.program.fun_table depth x y) =
@@ -196,7 +197,7 @@ theorem equal_compare (x y : Term) (requires : «equal_compare:requires/2» x y 
   generalize icmp _ _ = o
   cases o <;> simp [ordAtom, Erlang.erlang.«==/2»]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem lt_compare (x y : Term) (requires : «lt_compare:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «lt_compare:ensures/2» Erlang.program.fun_table depth x y) =
@@ -210,7 +211,7 @@ theorem lt_compare (x y : Term) (requires : «lt_compare:requires/2» x y = .ok 
   generalize icmp _ _ = o
   cases o <;> simp [ordAtom, Erlang.erlang.«==/2»]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem gt_compare (x y : Term) (requires : «gt_compare:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «gt_compare:ensures/2» Erlang.program.fun_table depth x y) =
@@ -224,7 +225,7 @@ theorem gt_compare (x y : Term) (requires : «gt_compare:requires/2» x y = .ok 
   generalize icmp _ _ = o
   cases o <;> simp [ordAtom, Erlang.erlang.«==/2»]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem lte_compare (x y : Term) (requires : «lte_compare:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «lte_compare:ensures/2» Erlang.program.fun_table depth x y) =
@@ -238,7 +239,7 @@ theorem lte_compare (x y : Term) (requires : «lte_compare:requires/2» x y = .o
   generalize icmp _ _ = o
   cases o <;> simp [ordAtom, Erlang.erlang.«==/2», Erlang.erlang.«/=/2»]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem gte_compare (x y : Term) (requires : «gte_compare:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «gte_compare:ensures/2» Erlang.program.fun_table depth x y) =
@@ -257,7 +258,7 @@ theorem opposite_icmp (a b : Int) :
   simp only [icmp]
   (repeat' split) <;> first | omega | rfl
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem compare_antisymmetric (x y : Term)
     (requires : «compare_antisymmetric:requires/2» x y = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -294,7 +295,7 @@ theorem ne_gt_atom (o : Ordering) :
     Erlang.erlang.«/=/2» (ordAtom o) (.atom "gt") = .ok (if o = .gt then .atom "false" else .atom "true") := by
   cases o <;> simp [ordAtom, Erlang.erlang.«/=/2»]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem compare_transitive (x y z : Term)
     (requires : «compare_transitive:requires/3» x y z = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -328,7 +329,7 @@ theorem compare_transitive (x y z : Term)
   have c : ¬o13 = .gt := k13.mpr (Int.le_trans (k12.mp a) (k23.mp b))
   simp only [c, ↓reduceIte]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem value_compare_zero (s : Int) (c : Nat) (e : Int) :
     «value_compare/2» (dec s c e)
         (.map [(.atom "exp", .integer 0), (.atom "__struct__", .atom "Elixir.Decimal"),
@@ -350,7 +351,7 @@ theorem eq_atoms (a b : String) :
   · subst h; simp [Erlang.erlang.«==/2»]
   · simp [Erlang.erlang.«==/2», h]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem positive_value (x : Term) (requires : «positive_value:requires/1» x = .ok Term.true) :
     «positive_value:ensures/1» x = .ok Term.true := by
   obtain ⟨s, c, e, hs, rfl⟩ := finite_spec requires
@@ -362,7 +363,7 @@ theorem positive_value (x : Term) (requires : «positive_value:requires/1» x = 
     rcases hs with rfl | rfl <;> simp only [Elixir.Decimal.«positive?/1»] <;> dl_maps <;>
       simp only [icmp] <;> (repeat' split) <;> first | omega | simp [ordAtom, Erlang.erlang.«==/2»]
 
-open Elixir.Decimal.CompareLawsTest in
+open Elixir.Decimal.CompareLawsTest Elixir.DecimalLaws in
 theorem negative_value (x : Term) (requires : «negative_value:requires/1» x = .ok Term.true) :
     «negative_value:ensures/1» x = .ok Term.true := by
   obtain ⟨s, c, e, hs, rfl⟩ := finite_spec requires

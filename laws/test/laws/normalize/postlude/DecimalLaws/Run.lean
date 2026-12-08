@@ -5,6 +5,7 @@ public import DecimalLaws.Digits
 public import DecimalLaws.Code
 public import DecimalLaws.Context
 public import Elixir.Decimal.NormalizeLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 
 @[expose] public section

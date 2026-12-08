@@ -3,6 +3,7 @@ module
 public import Lynx
 public import Elixir.Decimal
 public import Elixir.Decimal.AddLawsTest
+public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Add
 
@@ -13,7 +14,7 @@ open Lynx
 set_option linter.unusedSimpArgs false
 
 namespace DecimalLaws
-open Elixir.Decimal.AddLawsTest
+open Elixir.Decimal.AddLawsTest Elixir.DecimalLaws
 
 theorem finite_spec (x : Term) (h : «finite?/1» x = .ok Term.true) :
     ∃ s : Int, ∃ c : Nat, ∃ e : Int, (s = 1 ∨ s = -1) ∧ x = .tuple #[.integer s, .integer c, .integer e] := by
