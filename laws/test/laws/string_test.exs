@@ -17,8 +17,16 @@ defmodule Decimal.StringLawsTest do
     termination_suffix &Decimal.strip_trailing_zeros_one/2, ~LEAN"partial_fixpoint"
     termination_suffix &Decimal.integer_to_decimal_iodata/3, ~LEAN"partial_fixpoint"
     termination_suffix &Decimal.do_to_string/2, ~LEAN"partial_fixpoint"
+    termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Decimal.StringLawsTest.trailing_zeros/1, ~LEAN"partial_fixpoint"
 
-    postlude ["shared/common", "shared/digits", "shared/finite", "string/postlude"]
+    postlude [
+      "shared/common",
+      "shared/digits",
+      "shared/finite",
+      "shared/pow10",
+      "string/postlude"
+    ]
 
     law parse_to_string(x),
       requires: finite?(x) and elem(x, 1) < max_coef() and abs(elem(x, 2)) <= 6144,
@@ -67,6 +75,22 @@ defmodule Decimal.StringLawsTest do
       ensures: Decimal.parse(text(sign, int, dot, frac, exp, rest)) == :error,
       proof: ~LEAN"""
       exact DecimalLaws.parse_exponent_too_large sign int dot frac exp rest requires
+      """
+
+    law parse_integer_trailing_zeros(sign, int, dot, exp, rest),
+      requires: syntax?(sign, int, dot, "", exp, rest) and significant(int) > 34,
+      ensures:
+        Decimal.parse(text(sign, int, dot, "", exp, rest)) ==
+          trailing_zeros_expected(sign, int, exp, rest),
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_integer_trailing_zeros sign int dot exp rest requires
+      """
+
+    law parse_to_string_normal_value(x),
+      requires: finite?(x) and elem(x, 1) < max_coef() and elem(x, 2) > 0 and elem(x, 2) <= 6144,
+      ensures: same_value?(Decimal.parse(Decimal.to_string(decimal(x), :normal)), x),
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_to_string_normal_value x requires
       """
 
     law new_to_string(x),
@@ -145,6 +169,31 @@ defmodule Decimal.StringLawsTest do
       exp: exponent(exp) - byte_size(frac)
     }
   end
+
+  # An integer of more than 34 significant digits parses after its trailing
+  # zeros, at most 6144 of them, move into the exponent, if that leaves at most
+  # 34 digits and an exponent of at most 6144 in absolute value. Integers of
+  # more than 6178 significant digits are rejected before the zeros are counted.
+  def trailing_zeros_expected(sign, int, exp, rest) do
+    zeros = min(trailing_zeros(value(int, 0)), 6144)
+    exp = exponent(exp) + zeros
+
+    if significant(int) <= 6178 and significant(int) - zeros <= 34 and abs(exp) <= 6144 do
+      coef = div(value(int, 0), pow10(zeros))
+      {%Decimal{sign: if(sign == "-", do: -1, else: 1), coef: coef, exp: exp}, rest}
+    else
+      :error
+    end
+  end
+
+  def trailing_zeros(n) when n > 0 and rem(n, 10) == 0, do: 1 + trailing_zeros(div(n, 10))
+  def trailing_zeros(_n), do: 0
+
+  # Parsed to the whole input, with the sign and exact value of `x`.
+  def same_value?({%Decimal{sign: sign} = parsed, ""}, {sign, _coef, _exp} = x),
+    do: value_compare(parsed, decimal(x)) == :eq
+
+  def same_value?(_parsed, _x), do: false
 
   def digits?(<<>>), do: true
   def digits?(<<digit, rest::binary>>) when digit in ?0..?9, do: digits?(rest)
