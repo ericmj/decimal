@@ -17,7 +17,7 @@ defmodule DecimalLaws.MixProject do
   defp deps do
     [
       {:decimal, path: ".."},
-      {:lynx, github: "josevalim/lynx", ref: "3831b18891e1ac48dff25ae0f3874438b13b0311"}
+      {:lynx, github: "josevalim/lynx", ref: "b2d6fb4eda6891ee310338b7bd16d54a274c2b67"}
     ]
   end
 end

@@ -15,14 +15,12 @@ defmodule DecimalLaws do
     quote do
       # Laws build every decimal from its fields, so these error paths and the
       # parsing of infinities and NaN are never reached. `String.downcase/1`
-      # goes through `String.Unicode`, whose translation doesn't verify, and
-      # Lean has no model of `:binary.at/2`.
+      # goes through `String.Unicode`, whose translation doesn't verify.
       cutoff &Kernel.inspect/1
       cutoff &Kernel.inspect/2
       cutoff &String.Chars.to_string/1
       cutoff &ArgumentError.exception/1
       cutoff &String.downcase/1
-      cutoff &:binary.at/2
       cutoff_impls Enumerable, except: [List]
       # Lean can't show that these recursions terminate.
       termination_suffix &Decimal.pow10/1, ~LEAN"partial_fixpoint", chunk_clauses: 8
