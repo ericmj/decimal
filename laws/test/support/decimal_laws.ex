@@ -62,4 +62,31 @@ defmodule DecimalLaws do
 
   def pow10(0), do: 1
   def pow10(n) when n > 0, do: 10 * pow10(n - 1)
+
+  def digits(coef) when coef < 10, do: 1
+  def digits(coef), do: 1 + digits(div(coef, 10))
+
+  # A representable decimal whose adjusted exponent is at least emin, so the
+  # default context neither rounds it nor treats it as subnormal.
+  def normal?({_sign, coef, exp} = num),
+    do: representable?(num) and exp + digits(coef) - 1 >= -6143
+
+  def normal?(_), do: false
+
+  # The exact value rounded to 34 digits with :half_up, as the default
+  # context rounds a result that is neither subnormal nor overflows.
+  def rounded({sign, coef, exp}) do
+    case digits(coef) - 34 do
+      drop when drop > 0 ->
+        unit = pow10(drop)
+        coef = div(coef, unit) + if(2 * rem(coef, unit) >= unit, do: 1, else: 0)
+
+        if coef == @max_coef,
+          do: {sign, div(@max_coef, 10), exp + drop + 1},
+          else: {sign, coef, exp + drop}
+
+      _ ->
+        {sign, coef, exp}
+    end
+  end
 end

@@ -9,6 +9,8 @@ defmodule Decimal.AddLawsTest do
 
   laws "add" do
     cutoffs()
+    termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &DecimalLaws.digits/1, ~LEAN"partial_fixpoint"
 
     postlude [
       "shared/common",
@@ -16,6 +18,9 @@ defmodule Decimal.AddLawsTest do
       "shared/context",
       "shared/context4",
       "shared/finite",
+      "shared/representable",
+      "shared/pow10",
+      "shared/rounded",
       "add/postlude"
     ]
 
@@ -34,6 +39,30 @@ defmodule Decimal.AddLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.add_exact x y requires
       """
+
+    law add_rounded(x, y),
+      requires:
+        finite?(x) and finite?(y) and exact_sum(x, y) != :zero and
+          normal?(rounded(exact_sum(x, y))),
+      ensures: Decimal.add(decimal(x), decimal(y)) == decimal(rounded(exact_sum(x, y))),
+      proof: ~LEAN"""
+      exact DecimalLaws.add_rounded x y requires
+      """
+
+    law sub_add(x, y),
+      requires: finite?(x) and finite?(y),
+      ensures:
+        Decimal.sub(decimal(x), decimal(y)) == Decimal.add(decimal(x), decimal(negated(y))),
+      proof: ~LEAN"""
+      exact DecimalLaws.sub_add x y requires
+      """
+
+    law sub_self(x),
+      requires: representable?(x),
+      ensures: Decimal.sub(decimal(x), decimal(x)) == decimal({1, 0, elem(x, 2)}),
+      proof: ~LEAN"""
+      exact DecimalLaws.sub_self x requires
+      """
   end
 
   # The exact sum of two decimals with the same exponent, or `:zero`.
@@ -44,4 +73,18 @@ defmodule Decimal.AddLawsTest do
       value -> {1, value, exp}
     end
   end
+
+  # The exact sum of two decimals at the smaller of their exponents, or
+  # `:zero`.
+  def exact_sum({sign1, coef1, exp1}, {sign2, coef2, exp2}) do
+    exp = min(exp1, exp2)
+
+    case sign1 * coef1 * pow10(exp1 - exp) + sign2 * coef2 * pow10(exp2 - exp) do
+      0 -> :zero
+      value when value < 0 -> {-1, -value, exp}
+      value -> {1, value, exp}
+    end
+  end
+
+  def negated({sign, coef, exp}), do: {-sign, coef, exp}
 end

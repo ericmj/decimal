@@ -9,6 +9,11 @@ defmodule Decimal.CompareLawsTest do
 
   laws "compare" do
     cutoffs()
+    termination_suffix &:lists.keysplit_1/8, ~LEAN"partial_fixpoint", recur: true
+    termination_suffix &:lists.keysplit_2/8, ~LEAN"partial_fixpoint", recur: true
+    termination_suffix &:lists.keymergel/4, ~LEAN"partial_fixpoint", recur: true
+    termination_suffix &:lists.keymerge3_1/10, ~LEAN"partial_fixpoint", recur: true
+    termination_suffix &:lists.rkeymerge3_1/10, ~LEAN"partial_fixpoint", recur: true
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
 
     postlude [
@@ -124,9 +129,36 @@ defmodule Decimal.CompareLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.negative_value x requires
       """
+
+    law compare_threshold(x, y, t),
+      requires: finite?(x) and finite?(y) and finite?(t) and elem(t, 0) == 1,
+      ensures:
+        Decimal.compare(decimal(x), decimal(y), decimal(t)) ==
+          threshold_compare(decimal(x), decimal(y), decimal(t)),
+      proof: ~LEAN"""
+      exact DecimalLaws.compare_threshold x y t requires
+      """
   end
 
   def opposite(:lt), do: :gt
   def opposite(:eq), do: :eq
   def opposite(:gt), do: :lt
+
+  # Orders x - y against [-t, t], with all three aligned at their smallest
+  # exponent.
+  def threshold_compare(
+        %Decimal{sign: sign1, coef: coef1, exp: exp1},
+        %Decimal{sign: sign2, coef: coef2, exp: exp2},
+        %Decimal{coef: coef3, exp: exp3}
+      ) do
+    exp = exp1 |> min(exp2) |> min(exp3)
+    difference = sign1 * coef1 * pow10(exp1 - exp) - sign2 * coef2 * pow10(exp2 - exp)
+    threshold = coef3 * pow10(exp3 - exp)
+
+    cond do
+      difference > threshold -> :gt
+      difference < -threshold -> :lt
+      true -> :eq
+    end
+  end
 end

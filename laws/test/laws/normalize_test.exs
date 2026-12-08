@@ -60,6 +60,22 @@ defmodule Decimal.NormalizeLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.abs_representable x requires
       """
+
+    law normalize_unique(x, y),
+      requires: representable?(x) and representable?(y) and elem(x, 1) != 0 and elem(y, 1) != 0,
+      ensures:
+        Decimal.normalize(decimal(x)) == Decimal.normalize(decimal(y)) ==
+          (value_compare(decimal(x), decimal(y)) == :eq),
+      proof: ~LEAN"""
+      exact DecimalLaws.normalize_unique x y requires
+      """
+
+    law apply_context_representable(x),
+      requires: representable?(x),
+      ensures: Decimal.apply_context(decimal(x)) == decimal(x),
+      proof: ~LEAN"""
+      exact DecimalLaws.apply_context_representable x requires
+      """
   end
 
   # Zero has exponent 0 and any other coefficient has no trailing zero.
