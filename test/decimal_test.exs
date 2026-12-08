@@ -754,7 +754,6 @@ defmodule DecimalTest do
     assert Decimal.rem(~d"10", ~d"0.3") == d(1, 1, -1)
     assert Decimal.rem(~d"3.6", ~d"1.3") == d(1, 10, -1)
 
-    assert Decimal.rem(~d"-inf", ~d"-2") == d(-1, 0, 0)
     assert Decimal.rem(~d"5", ~d"-inf") == d(1, 5, 0)
     assert Decimal.rem(~d"nan", ~d"2") == d(1, :NaN, 0)
 
@@ -765,6 +764,28 @@ defmodule DecimalTest do
     assert_raise Error, fn ->
       Decimal.rem(~d"0", ~d"-0")
     end
+  end
+
+  test "rem/2 and div_rem/2 with an infinite dividend signal invalid operation" do
+    for divisor <- [~d"5", ~d"-2", ~d"0"] do
+      assert_raise Error, "invalid_operation: remainder of ±Infinity", fn ->
+        Decimal.rem(~d"inf", divisor)
+      end
+
+      assert_raise Error, "invalid_operation: remainder of ±Infinity", fn ->
+        Decimal.div_rem(~d"-inf", divisor)
+      end
+    end
+
+    assert Decimal.div_int(~d"inf", ~d"5") == d(1, :inf, 0)
+
+    Context.with(%Context{traps: []}, fn ->
+      assert Decimal.rem(~d"-inf", ~d"-2") == d(1, :NaN, 0)
+      assert Decimal.rem(~d"inf", ~d"0") == d(1, :NaN, 0)
+      assert Decimal.div_rem(~d"inf", ~d"5") == {d(1, :inf, 0), d(1, :NaN, 0)}
+      assert Decimal.div_rem(~d"-inf", ~d"5") == {d(-1, :inf, 0), d(1, :NaN, 0)}
+      assert Context.get().flags == [:invalid_operation]
+    end)
   end
 
   test "rem/2 and div_rem/2 with an infinite divisor return the dividend as the remainder" do

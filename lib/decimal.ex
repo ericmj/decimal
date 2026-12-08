@@ -1076,6 +1076,7 @@ defmodule Decimal do
   ## Exceptional conditions
 
     * If both numbers are ±Infinity `:invalid_operation` is signalled.
+    * If first number (numerator) is ±Infinity `:invalid_operation` is signalled.
     * If both numbers are ±0 `:invalid_operation` is signalled.
     * If second number (denominator) is ±0 `:division_by_zero` is signalled.
 
@@ -1093,7 +1094,8 @@ defmodule Decimal do
   def rem(%Decimal{coef: :inf}, %Decimal{coef: :inf}),
     do: error(:invalid_operation, "±Infinity / ±Infinity", %Decimal{coef: :NaN})
 
-  def rem(%Decimal{sign: sign1, coef: :inf}, %Decimal{}), do: %Decimal{sign: sign1, coef: 0}
+  def rem(%Decimal{coef: :inf}, %Decimal{}),
+    do: error(:invalid_operation, "remainder of ±Infinity", %Decimal{coef: :NaN})
 
   def rem(%Decimal{} = num1, %Decimal{coef: :inf}), do: context(num1)
 
@@ -1134,6 +1136,7 @@ defmodule Decimal do
   ## Exceptional conditions
 
     * If both numbers are ±Infinity `:invalid_operation` is signalled.
+    * If first number (numerator) is ±Infinity `:invalid_operation` is signalled.
     * If both numbers are ±0 `:invalid_operation` is signalled.
     * If second number (denominator) is ±0 `:division_by_zero` is signalled.
 
@@ -1155,7 +1158,8 @@ defmodule Decimal do
 
   def div_rem(%Decimal{sign: sign1, coef: :inf} = num1, %Decimal{sign: sign2}) do
     sign = if sign1 == sign2, do: 1, else: -1
-    {%{num1 | sign: sign}, %Decimal{sign: sign1, coef: 0}}
+    rem_error = error(:invalid_operation, "remainder of ±Infinity", %Decimal{coef: :NaN})
+    {%{num1 | sign: sign}, rem_error}
   end
 
   def div_rem(%Decimal{} = num1, %Decimal{coef: :inf} = num2) do

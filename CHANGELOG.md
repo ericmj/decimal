@@ -14,6 +14,14 @@
   `Decimal.rem(5, "Infinity")`). The remainder is now the dividend, with its
   sign, as the General Decimal Arithmetic spec defines it.
 
+* Fix `Decimal.rem/2` and `Decimal.div_rem/2` returning 0 as the remainder
+  of a ±Infinity dividend (e.g. `Decimal.rem("Infinity", 5)` and
+  `Decimal.rem("Infinity", 0)` returned 0, `Decimal.div_rem("Infinity", 5)`
+  returned `{Infinity, 0}`). The remainder now signals `:invalid_operation`,
+  so both raise `Decimal.Error` with the default context. When the signal
+  isn't trapped, `Decimal.rem/2` returns NaN and `Decimal.div_rem/2` returns
+  `{±Infinity, NaN}`. `Decimal.div_int/2` still returns ±Infinity.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
