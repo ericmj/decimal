@@ -11,6 +11,8 @@ defmodule Decimal.PrecisionLawsTest do
 
   laws "precision" do
     cutoffs()
+    termination_suffix &Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
+    termination_suffix &Decimal.strip_trailing_zeros_one/2, ~LEAN"partial_fixpoint"
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
     termination_suffix &DecimalLaws.digits/1, ~LEAN"partial_fixpoint"
 
@@ -20,6 +22,7 @@ defmodule Decimal.PrecisionLawsTest do
       "shared/context",
       "shared/finite",
       "shared/pow10",
+      "shared/strip",
       "shared/context_any",
       "precision/postlude"
     ]
@@ -46,6 +49,22 @@ defmodule Decimal.PrecisionLawsTest do
         end) == decimal(rounded_to(product(x, y), p, mode)),
       proof: ~LEAN"""
       exact DecimalLaws.mult_precision x y p mode requires
+      """
+
+    law div_precision(x, y, p, mode),
+      requires:
+        finite?(x) and finite?(y) and elem(x, 1) != 0 and elem(y, 1) != 0 and is_integer(p) and
+          p > 0 and mode in @modes and normal_at?(divided_to(x, y, p, mode)),
+      ensures:
+        same_value?(
+          Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
+            Decimal.div(decimal(x), decimal(y))
+          end),
+          divided_to(x, y, p, mode),
+          p
+        ),
+      proof: ~LEAN"""
+      exact DecimalLaws.div_precision x y p mode requires
       """
   end
 
@@ -96,4 +115,42 @@ defmodule Decimal.PrecisionLawsTest do
 
   def product({sign1, coef1, exp1}, {sign2, coef2, exp2}),
     do: {sign1 * sign2, coef1 * coef2, exp1 + exp2}
+
+  # x / y rounded to `precision` digits with the rounding mode: the integer
+  # quotient scaled to at least precision + 1 digits, with the discarded
+  # digits and the remainder deciding the increment.
+  def divided_to({sign1, coef1, exp1}, {sign2, coef2, exp2}, precision, mode) do
+    sign = sign1 * sign2
+    scale = max(0, precision + digits(coef2) - digits(coef1) + 2)
+    quotient = div(coef1 * pow10(scale), coef2)
+    remainder = rem(coef1 * pow10(scale), coef2)
+    drop = digits(quotient) - precision
+    unit = pow10(drop)
+    kept = div(quotient, unit)
+    discarded = rem(quotient, unit) * coef2 + remainder
+
+    coef =
+      if divided_increment?(mode, sign, kept, discarded, unit * coef2), do: kept + 1, else: kept
+
+    exp = exp1 - exp2 - scale + drop
+
+    if coef == pow10(precision),
+      do: {sign, div(coef, 10), exp + 1},
+      else: {sign, coef, exp}
+  end
+
+  # Whether to round up, given the discarded part as a fraction of the unit.
+  defp divided_increment?(:down, _sign, _kept, _part, _whole), do: false
+  defp divided_increment?(:up, _sign, _kept, part, _whole), do: part > 0
+  defp divided_increment?(:ceiling, sign, _kept, part, _whole), do: part > 0 and sign == 1
+  defp divided_increment?(:floor, sign, _kept, part, _whole), do: part > 0 and sign == -1
+  defp divided_increment?(:half_up, _sign, _kept, part, whole), do: 2 * part >= whole
+  defp divided_increment?(:half_down, _sign, _kept, part, whole), do: 2 * part > whole
+
+  defp divided_increment?(:half_even, _sign, kept, part, whole),
+    do: 2 * part > whole or (2 * part == whole and rem(kept, 2) == 1)
+
+  # The decimal has the value of the tuple and at most `precision` digits.
+  def same_value?(%Decimal{coef: coef} = num, expected, precision),
+    do: coef < pow10(precision) and value_compare(num, decimal(expected)) == :eq
 end
