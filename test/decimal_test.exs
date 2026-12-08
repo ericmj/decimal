@@ -816,26 +816,26 @@ defmodule DecimalTest do
       boundary = Integer.pow(10, precision)
 
       expected = %{
-        div_int: d(1, boundary, 0),
+        div_int: d(1, boundary - 1, 0),
         rem: d(1, 0, -2),
-        div_rem: {d(1, boundary, 0), d(1, 0, -2)}
+        div_rem: {d(1, boundary - 1, 0), d(1, 0, -2)}
       }
 
       Context.with(%Context{precision: precision}, fn ->
-        assert apply(Decimal, op, [d(1, boundary, -2), d(1, 1, -2)]) == expected[op]
+        assert apply(Decimal, op, [d(1, boundary - 1, -2), d(1, 1, -2)]) == expected[op]
         assert Context.get().flags == []
 
         assert_raise Error,
                      "invalid_operation: integer division impossible, quotient too large",
                      fn ->
-                       apply(Decimal, op, [d(1, boundary + 1, -2), d(1, 1, -2)])
+                       apply(Decimal, op, [d(1, boundary, -2), d(1, 1, -2)])
                      end
 
         assert Context.get().flags == [:invalid_operation]
       end)
 
       Context.with(%Context{precision: precision, traps: []}, fn ->
-        result = apply(Decimal, op, [d(1, boundary + 1, -2), d(1, 1, -2)])
+        result = apply(Decimal, op, [d(1, boundary, -2), d(1, 1, -2)])
 
         assert result ==
                  if(op == :div_rem, do: {d(1, :NaN, 0), d(1, :NaN, 0)}, else: d(1, :NaN, 0))
@@ -877,9 +877,10 @@ defmodule DecimalTest do
       assert Decimal.div_int(d(1, 5, 2), d(1, 600, 0)) == d(1, 0, 2)
       assert Decimal.div_int(d(1, 7, 2), d(1, 600, 0)) == d(1, 1, 0)
       assert Decimal.rem(d(-1, 5, 2), d(1, 600, 0)) == d(-1, 5, 2)
-      assert Decimal.div_int(d(1, 1, 3), d(1, 1, 0)) == d(1, 1000, 0)
+      assert Decimal.div_int(d(1, 99, 1), d(1, 1, 0)) == d(1, 990, 0)
       assert Context.get().flags == []
 
+      assert Decimal.div_int(d(1, 1, 3), d(1, 1, 0)) == d(1, :NaN, 0)
       assert Decimal.div_int(d(1, 1, 4), d(1, 1, 0)) == d(1, :NaN, 0)
       assert Decimal.div_rem(d(1, 1, 5), d(1, 1, 0)) == {d(1, :NaN, 0), d(1, :NaN, 0)}
       assert Context.get().flags == [:invalid_operation]
@@ -2153,12 +2154,17 @@ defmodule DecimalTest do
     assert :rounded in flags
   end
 
-  test "div_int/2 and rem/2 quotient size limit" do
+  test "div_int/2, rem/2 and div_rem/2 quotient size limit" do
     pow10 = fn n -> String.to_integer("1" <> String.duplicate("0", n)) end
 
-    # a quotient of exactly 10^precision digits-wise is still allowed
-    # (the "too large" check is strictly greater than 10^precision)
-    assert Decimal.div_int(Decimal.new(1, pow10.(34), 0), ~d"1") == d(1, pow10.(34), 0)
+    # a quotient of 10^precision has precision + 1 digits and is too large
+    max = pow10.(34) - 1
+    assert Decimal.div_int(Decimal.new(1, max, 0), ~d"1") == d(1, max, 0)
+    assert Decimal.div_rem(Decimal.new(1, max, 0), ~d"1") == {d(1, max, 0), d(1, 0, 0)}
+
+    for op <- [:div_int, :rem, :div_rem], dividend <- [~d"1e34", Decimal.new(1, pow10.(34), 0)] do
+      assert_raise Error, ~r/quotient too large/, fn -> apply(Decimal, op, [dividend, ~d"1"]) end
+    end
 
     assert_raise Error, ~r/quotient too large/, fn ->
       Decimal.div_int(Decimal.new(1, 2 * pow10.(34), 0), ~d"1")

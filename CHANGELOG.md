@@ -22,6 +22,13 @@
   isn't trapped, `Decimal.rem/2` returns NaN and `Decimal.div_rem/2` returns
   `{±Infinity, NaN}`. `Decimal.div_int/2` still returns ±Infinity.
 
+* Fix `Decimal.div_int/2`, `Decimal.rem/2` and `Decimal.div_rem/2` accepting
+  an integer quotient of exactly 10^precision, which has one digit more than
+  the precision (e.g. `Decimal.div_int(Decimal.new("1e34"), 1)` returned a
+  35-digit integer with the default context). They now signal
+  `:invalid_operation` with "integer division impossible, quotient too
+  large", as they already did for 10^precision + 1.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

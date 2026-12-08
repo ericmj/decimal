@@ -2685,7 +2685,7 @@ defmodule Decimal do
 
     cond do
       coef == 0 -> :zero
-      precision < 9 and coef > pow10(precision) -> integer_division_error()
+      precision < 9 and coef >= pow10(precision) -> integer_division_error()
       true -> {:ok, %Decimal{sign: div_sign, coef: coef, exp: 0}}
     end
   end
@@ -2723,7 +2723,7 @@ defmodule Decimal do
           true ->
             coef = Kernel.div(coef1 * pow10(digits - 1), coef2)
 
-            if coef > pow10(precision) do
+            if coef >= pow10(precision) do
               integer_division_error()
             else
               {:ok, %Decimal{sign: div_sign, coef: coef, exp: 0}}
@@ -2747,7 +2747,7 @@ defmodule Decimal do
   # entirely (for 34-digit operands the rounded product may equal `num1`).
   # Only the final remainder goes through the context, like any result. The
   # intermediates stay input-proportional: `integer_division/6` caps the
-  # quotient at `precision + 1` digits, which also bounds the exponent gap
+  # quotient at `precision` digits, which also bounds the exponent gap
   # the alignment bridges.
   #
   # The quotient is floor(|num1| / |num2|), so the difference is non-negative
