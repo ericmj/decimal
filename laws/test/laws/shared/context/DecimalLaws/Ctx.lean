@@ -23,11 +23,26 @@ def atoms (names : List String) : Term := Term.list (names.map Term.atom)
 
 abbrev traps : Term := Term.list [.atom "invalid_operation", .atom "division_by_zero"]
 
-/-- The default context with the given flags, in the field order of `Context.get/0`. -/
-def ctxF (F : Term) : Term :=
-  .map [(.atom "flags", F), (.atom "precision", .integer 34),
-    (.atom "__struct__", .atom "Elixir.Decimal.Context"), (.atom "rounding", .atom "half_up"),
-    (.atom "emax", .integer 6144), (.atom "emin", .integer (-6143)), (.atom "traps", traps)]
+/-- The context `Context.get/0` returns when the process dictionary holds none.
+The translation lists the fields of this literal in the order the BEAM gives
+them, which follows the order their atoms were created in, so the proofs read
+its fields by key and never write it out. -/
+def ctxDefault : Term :=
+  match Elixir.Decimal.Context.«get/0» (Dispatcher.ofTable [] 0) with
+  | .get next =>
+    match next {} with
+    | .ok v => v
+    | _ => .nil
+  | _ => .nil
+
+/-- The fields of the default context. -/
+def ctxEntries : List (Term × Term) :=
+  match ctxDefault with
+  | .map entries => entries
+  | _ => []
+
+/-- The default context with the given flags. -/
+def ctxF (F : Term) : Term := .map (Term.mapPut (.atom "flags") F ctxEntries)
 
 theorem dec_keys4 (s c e : Int) :
     Term.getMapKeys [.atom "__struct__", .atom "coef", .atom "exp", .atom "sign"] (dec s c e) =
@@ -234,8 +249,7 @@ theorem isMember_ctx (F : Term) :
   simp [Term.compareExact, Term.Compare.compareStep]
 
 theorem update_ctx (F F' : Term) :
-    Erlang.maps.«update/3» (.atom "flags") F' (ctxF F) = .ok (ctxF F') := by
-  simp [Erlang.maps.«update/3», Term.mapPut, ctxF]
+    Erlang.maps.«update/3» (.atom "flags") F' (ctxF F) = .ok (ctxF F') := id rfl
 
 theorem ctx_set_writes (d : Dispatcher) (G : List String) :
     Writes (Elixir.Decimal.Context.«set/1» d (ctxF (atoms G))) (.atom "ok") := by
