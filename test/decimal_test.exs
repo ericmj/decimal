@@ -72,6 +72,16 @@ defmodule DecimalTest do
     assert Decimal.parse("infinity") == {d(1, :inf, 0), ""}
     assert Decimal.parse("INFinity") == {d(1, :inf, 0), ""}
     assert Decimal.parse("INFINITY") == {d(1, :inf, 0), ""}
+    assert Decimal.parse("Inf,1.5") == {d(1, :inf, 0), ",1.5"}
+    assert Decimal.parse("Inf,1.5,2.0") == {d(1, :inf, 0), ",1.5,2.0"}
+    assert Decimal.parse("inf + 1 ") == {d(1, :inf, 0), " + 1 "}
+    assert Decimal.parse("Infinitx") == {d(1, :inf, 0), "initx"}
+    assert Decimal.parse("-Inf,1.5,2.0") == {d(-1, :inf, 0), ",1.5,2.0"}
+    assert Decimal.parse("+iNF,1.5,2.0") == {d(1, :inf, 0), ",1.5,2.0"}
+    assert Decimal.parse("Infinity,1") == {d(1, :inf, 0), ",1"}
+    assert Decimal.parse("INFINITY,1.5") == {d(1, :inf, 0), ",1.5"}
+    assert Decimal.parse("Inxfinity") == :error
+    assert Decimal.parse("Imaginary") == :error
 
     assert Decimal.parse("nan") == {d(1, :NaN, 0), ""}
     assert Decimal.parse("-NaN") == {d(-1, :NaN, 0), ""}
