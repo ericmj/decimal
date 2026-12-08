@@ -9,6 +9,8 @@ defmodule Decimal.MultLawsTest do
 
   laws "mult" do
     cutoffs()
+    termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &DecimalLaws.digits/1, ~LEAN"partial_fixpoint"
 
     postlude [
       "shared/common",
@@ -18,6 +20,8 @@ defmodule Decimal.MultLawsTest do
       "shared/context1",
       "shared/finite",
       "shared/representable",
+      "shared/pow10",
+      "shared/rounded",
       "mult/postlude"
     ]
 
@@ -33,6 +37,15 @@ defmodule Decimal.MultLawsTest do
       ensures: Decimal.mult(decimal(x), decimal(y)) == decimal(product(x, y)),
       proof: ~LEAN"""
       exact DecimalLaws.mult_exact x y requires
+      """
+
+    law mult_rounded(x, y),
+      requires:
+        finite?(x) and finite?(y) and elem(x, 1) != 0 and elem(y, 1) != 0 and
+          normal?(rounded(product(x, y))),
+      ensures: Decimal.mult(decimal(x), decimal(y)) == decimal(rounded(product(x, y))),
+      proof: ~LEAN"""
+      exact DecimalLaws.mult_rounded x y requires
       """
   end
 

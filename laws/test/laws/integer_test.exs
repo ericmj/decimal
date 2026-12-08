@@ -20,6 +20,7 @@ defmodule Decimal.IntegerLawsTest do
       "shared/context",
       "shared/finite",
       "shared/pow10",
+      "shared/strip",
       "integer/postlude"
     ]
 
@@ -63,7 +64,17 @@ defmodule Decimal.IntegerLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.div_rem_integers a b requires
       """
+
+    law to_integer_value(x),
+      requires: finite?(x) and integral?(x),
+      ensures: Decimal.to_integer(decimal(x)) == integer_of(x),
+      proof: ~LEAN"""
+      exact DecimalLaws.to_integer_value x requires
+      """
   end
 
   def integral?({_sign, coef, exp}), do: coef == 0 or exp >= 0 or rem(coef, pow10(-exp)) == 0
+
+  def integer_of({sign, coef, exp}) when exp >= 0, do: sign * coef * pow10(exp)
+  def integer_of({sign, coef, exp}), do: sign * div(coef, pow10(-exp))
 end

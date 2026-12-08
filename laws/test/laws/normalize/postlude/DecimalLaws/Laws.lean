@@ -15,10 +15,12 @@ public import DecimalLaws.Pow10
 open Lynx
 
 /-!
-The laws of `normalize/1`, `negate/1` and `abs/1` on representable decimals.
-`normalize/1` strips the trailing zeros of the coefficient and runs
-`context/1` on the result, which a stripped representable value passes
-unchanged (`normalize_writes`), as `negate/1` and `abs/1` pass theirs.
+The laws of `normalize/1`, `negate/1`, `abs/1` and `apply_context/1` on
+representable decimals. `normalize/1` strips the trailing zeros of the
+coefficient and runs `context/1` on the result, which a stripped representable
+value passes unchanged (`normalize_writes`), as `negate/1`, `abs/1` and
+`apply_context/1` pass theirs. Two nonzero decimals have the same normal form
+exactly when they have the same value (`strip_eq_iff`).
 -/
 
 namespace DecimalLaws
@@ -226,6 +228,148 @@ theorem abs_representable (x : Term)
   rw [abs_dec]
   apply writes_bind (context1_rep _ 1 c e lt lo hi)
   simp only [Result.ofExcept_ok, rok_bind, absolute_tuple, decimal_tuple, Erlang.erlang.«==/2_self», Term.true]
+  exact writes_ok _
+
+theorem key_coef_exp : compare "coef" "exp" = .lt := by decide
+theorem key_sign_coef : compare "sign" "coef" = .gt := by decide
+theorem key_sign_exp : compare "sign" "exp" = .gt := by decide
+theorem key_struct_coef : compare "__struct__" "coef" = .lt := by decide
+
+/-- Two decimals with integer fields are equal terms exactly when their
+fields are. -/
+theorem eq_dec (s1 c1 e1 s2 c2 e2 : Int) :
+    Erlang.erlang.«==/2» (dec s1 c1 e1) (dec s2 c2 e2) =
+      .ok (boolT (decide (s1 = s2 ∧ c1 = c2 ∧ e1 = e2))) := by
+  simp only [Erlang.erlang.«==/2», Term.equal_eq_decide, boolT]
+  rw [Term.compare_step]
+  simp [Term.Compare.compareStep, Term.Compare.mapView, Term.Compare.mapViewInsert,
+    Term.Compare.compareMapViews, Term.Compare.compareOn, compareLex, List.compareLex, key_coef_exp,
+    key_sign_coef, key_sign_exp, key_struct_coef]
+  rcases hc : compare c1 c2 <;> rcases he : compare e1 e2 <;> rcases hs : compare s1 s2 <;>
+    simp only [Int.compare_eq_lt, Int.compare_eq_gt, Std.compare_eq_iff_eq] at hc he hs <;> simp <;> omega
+
+open Elixir.DecimalLaws in
+theorem integer_compare_int (u v : Int) :
+    «integer_compare/2» (.integer u) (.integer v) =
+      .ok (.atom (if u < v then "lt" else if v < u then "gt" else "eq")) := by
+  unfold «integer_compare/2»
+  by_cases h1 : u < v
+  · simp [h1]
+  · by_cases h2 : v < u <;> simp [h1, h2]
+
+theorem ord_eq_iff (u v : Int) : (if u < v then "lt" else if v < u then "gt" else "eq") = "eq" ↔ u = v := by
+  by_cases h1 : u < v
+  · simp [h1]; omega
+  · by_cases h2 : v < u <;> simp [h1, h2] <;> omega
+
+open Elixir.DecimalLaws in
+/-- `value_compare/2` compares the integer values of two decimals aligned at
+the smaller exponent. -/
+theorem value_compare_dec (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int) :
+    «value_compare/2» (dec s1 c1 e1) (dec s2 c2 e2) =
+      «integer_compare/2» (.integer (s1 * c1 * 10 ^ (e1 - min e1 e2).toNat))
+        (.integer (s2 * c2 * 10 ^ (e2 - min e1 e2).toNat)) := by
+  unfold «value_compare/2»
+  dl_maps
+  have ha : e1 - min e1 e2 = ((e1 - min e1 e2).toNat : Int) := by omega
+  have hb : e2 - min e1 e2 = ((e2 - min e1 e2).toNat : Int) := by omega
+  simp only [min_int, Erlang.erlang.«*/2_integers», Erlang.erlang.«-/2_integers», Except.ok_bind]
+  rw [ha, test_pow10, hb, test_pow10]
+  simp only [Except.ok_bind, Erlang.erlang.«*/2_integers», Int.toNat_natCast]
+
+/-- Two nonzero decimals have the same value exactly when they have the same
+sign and the same coefficient and exponent once their trailing zeros are
+stripped. -/
+theorem strip_eq_iff (s1 s2 : Int) (hs1 : s1 = 1 ∨ s1 = -1) (hs2 : s2 = 1 ∨ s2 = -1) (c1 c2 : Nat)
+    (p1 : 0 < c1) (p2 : 0 < c2) (e1 e2 : Int) :
+    (s1 = s2 ∧ ((strip c1 e1).1 : Int) = (strip c2 e2).1 ∧ (strip c1 e1).2 = (strip c2 e2).2) ↔
+      s1 * c1 * 10 ^ (e1 - min e1 e2).toNat = s2 * c2 * 10 ^ (e2 - min e1 e2).toNat := by
+  generalize ha : (e1 - min e1 e2).toNat = a
+  generalize hb : (e2 - min e1 e2).toNat = b
+  have h1 : strip (c1 * 10 ^ a) (min e1 e2) = strip c1 e1 := by
+    rw [strip_mul _ p1]; congr 1; omega
+  have h2 : strip (c2 * 10 ^ b) (min e1 e2) = strip c2 e2 := by
+    rw [strip_mul _ p2]; congr 1; omega
+  have q1 : 0 < (c1 : Int) * 10 ^ a := Int.mul_pos (by omega) (Int.pow_pos (by decide))
+  have q2 : 0 < (c2 : Int) * 10 ^ b := Int.mul_pos (by omega) (Int.pow_pos (by decide))
+  constructor
+  · rintro ⟨rfl, hq, hf⟩
+    obtain ⟨k1, hc1, hf1, -, -⟩ := strip_spec c1 e1 p1
+    obtain ⟨k2, hc2, hf2, -, -⟩ := strip_spec c2 e2 p2
+    have hq' : (strip c1 e1).1 = (strip c2 e2).1 := by omega
+    have hk : k1 + a = k2 + b := by omega
+    have : c1 * 10 ^ a = c2 * 10 ^ b := by
+      rw [hc1, hc2, hq', Nat.mul_assoc, Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add, hk]
+    rw [Int.mul_assoc, Int.mul_assoc]
+    congr 1
+    exact_mod_cast this
+  · intro h
+    have same : s1 = s2 ∧ (c1 : Int) * 10 ^ a = c2 * 10 ^ b := by
+      rcases hs1 with rfl | rfl <;> rcases hs2 with rfl | rfl <;>
+        simp only [Int.one_mul, Int.neg_mul, Int.one_mul] at h <;> omega
+    obtain ⟨rfl, hv⟩ := same
+    have hv' : c1 * 10 ^ a = c2 * 10 ^ b := by exact_mod_cast hv
+    rw [← h1, ← h2, hv']
+    exact ⟨rfl, rfl, rfl⟩
+
+theorem element2_tuple (s c e : Int) :
+    Erlang.erlang.«element/2» (.integer 2) (.tuple #[.integer s, .integer c, .integer e]) =
+      .ok (.integer c) := rfl
+
+open Elixir.Decimal.NormalizeLawsTest in
+theorem normalize_unique (x y : Term)
+    (requires : «normalize_unique:requires/2» x y = Except.ok Lynx.Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «normalize_unique:ensures/2» Erlang.program.fun_table depth x y) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  simp only [«normalize_unique:requires/2», Term.true, Except.andAlso_eq_true] at requires
+  obtain ⟨⟨⟨rx, ry⟩, nx⟩, ny⟩ := requires
+  obtain ⟨s1, c1, e1, hs1, lt1, lo1, hi1, rfl⟩ := representable_spec rx
+  obtain ⟨s2, c2, e2, hs2, lt2, lo2, hi2, rfl⟩ := representable_spec ry
+  simp only [element2_tuple, Except.ok_bind, Erlang.erlang.«/=/2_integers»] at nx ny
+  have p1 : 0 < c1 := by
+    rcases Nat.eq_zero_or_pos c1 with h | h
+    · subst h; simp [Term.false] at nx
+    · exact h
+  have p2 : 0 < c2 := by
+    rcases Nat.eq_zero_or_pos c2 with h | h
+    · subst h; simp [Term.false] at ny
+    · exact h
+  have hd1 := ndig_le_of_lt c1 34 (by omega) lt1
+  have hd2 := ndig_le_of_lt c2 34 (by omega) lt2
+  refine ⟨0, fun depth _ => ?_⟩
+  apply seq_writes
+  simp only [Lynx.apply_eq, «normalize_unique:ensures/2», decimal_tuple, ofExcept_ok_bind]
+  apply writes_bind (normalize_writes _ s1 c1 e1 lt1 lo1 (by omega))
+  apply writes_bind (normalize_writes _ s2 c2 e2 lt2 lo2 (by omega))
+  simp only [eq_dec, Result.ofExcept_ok, rok_bind, value_compare_dec,
+    integer_compare_int, eq_atoms]
+  have hb : decide (s1 = s2 ∧ ((strip c1 e1).1 : Int) = (strip c2 e2).1 ∧ (strip c1 e1).2 = (strip c2 e2).2) =
+      decide ((if s1 * c1 * 10 ^ (e1 - min e1 e2).toNat < s2 * c2 * 10 ^ (e2 - min e1 e2).toNat then "lt"
+        else if s2 * c2 * 10 ^ (e2 - min e1 e2).toNat < s1 * c1 * 10 ^ (e1 - min e1 e2).toNat then "gt"
+        else "eq") = "eq") :=
+    decide_eq_decide.mpr ((strip_eq_iff s1 s2 hs1 hs2 c1 c2 p1 p2 e1 e2).trans (ord_eq_iff _ _).symm)
+  rw [hb, Erlang.erlang.«==/2_self»]
+  exact writes_ok _
+
+theorem apply_context_dec (disp : Dispatcher) (s c e : Int) :
+    «apply_context/1» disp (dec s c e) = «context/1» disp (dec s c e) := by
+  unfold «apply_context/1»
+  dl_maps
+
+open Elixir.Decimal.NormalizeLawsTest in
+theorem apply_context_representable (x : Term)
+    (requires : «apply_context_representable:requires/1» x = Except.ok Lynx.Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «apply_context_representable:ensures/1» Erlang.program.fun_table depth x) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  obtain ⟨s, c, e, -, lt, lo, hi, rfl⟩ := representable_spec requires
+  refine ⟨0, fun depth _ => ?_⟩
+  apply seq_writes
+  simp only [Lynx.apply_eq, «apply_context_representable:ensures/1», decimal_tuple, ofExcept_ok_bind]
+  rw [apply_context_dec]
+  apply writes_bind (context1_rep _ s c e lt lo hi)
+  simp only [Result.ofExcept_ok, Erlang.erlang.«==/2_self», Term.true]
   exact writes_ok _
 
 end DecimalLaws

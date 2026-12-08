@@ -7,6 +7,7 @@ public import Erlang.program
 public import DecimalLaws.Context1
 public import DecimalLaws.Finite
 public import DecimalLaws.Representable
+public import DecimalLaws.Rounded
 
 @[expose] public section
 
@@ -93,6 +94,37 @@ theorem mult_exact (x y : Term)
   apply seq_writes
   simp only [Lynx.apply_eq, «mult_exact:ensures/2», decimal_tuple, ofExcept_ok_bind, mult_code, product_tuple,
     sign, ← Int.natCast_mul]
+  apply writes_bind hw
+  simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
+  exact writes_ok _
+
+open Elixir.Decimal.MultLawsTest in
+theorem mult_rounded (x y : Term)
+    (requires : «mult_rounded:requires/2» x y = Except.ok Lynx.Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «mult_rounded:ensures/2» Erlang.program.fun_table depth x y) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  simp only [«mult_rounded:requires/2», Term.«true», Lynx.Except.andAlso_eq_true] at requires
+  obtain ⟨⟨⟨⟨hx, hy⟩, h1⟩, h2⟩, hn⟩ := requires
+  obtain ⟨s1, c1, e1, hs1, rfl⟩ := finite_spec hx
+  obtain ⟨s2, c2, e2, hs2, rfl⟩ := finite_spec hy
+  simp only [Erlang.erlang.«element/2»] at h1 h2
+  have z1 : c1 ≠ 0 := by intro h; subst h; simp at h1
+  have z2 : c2 ≠ 0 := by intro h; subst h; simp at h2
+  rw [product_tuple, Lynx.Except.ok_bind, ← Int.natCast_mul, rounded_spec, Lynx.Except.ok_bind] at hn
+  obtain ⟨s, c, e, -, -, r2, r3, -, he⟩ := normal_spec hn
+  simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.integer.injEq, and_true] at he
+  obtain ⟨-, -, rfl⟩ := he
+  refine ⟨1, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
+  have sign : s1 * s2 = if s1 = s2 then 1 else -1 := by
+    rcases hs1 with rfl | rfl <;> rcases hs2 with rfl | rfl <;> rfl
+  have hw := context1_writes4 (Dispatcher.ofTable Erlang.program.fun_table n) _ _ (fun G =>
+    ctx4_rounded (Dispatcher.ofTable Erlang.program.fun_table n) (s1 * s2) (c1 * c2) (e1 + e2) false
+      (Nat.mul_ne_zero z1 z2) (fun h => by cases h) r2 r3 G)
+  apply seq_writes
+  simp only [Lynx.apply_eq, «mult_rounded:ensures/2», decimal_tuple, ofExcept_ok_bind, mult_code, product_tuple,
+    ← Int.natCast_mul, rounded_spec, ← sign]
   apply writes_bind hw
   simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
   exact writes_ok _
