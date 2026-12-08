@@ -111,6 +111,13 @@ defmodule Decimal.StringLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.cast_decimal x requires
       """
+
+    law new_fields(x),
+      requires: finite?(x),
+      ensures: Decimal.new(elem(x, 0), elem(x, 1), elem(x, 2)) == decimal(x),
+      proof: ~LEAN"""
+      exact DecimalLaws.new_fields x requires
+      """
   end
 
   # The text of a number: an optional sign, integer digits, an optional point
