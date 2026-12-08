@@ -16,6 +16,12 @@
   values with a positive exponent (e.g. `Decimal.new("1E+43")`). Trailing
   zeros of an integer written without a fraction no longer count toward
   `:max_digits`; they count toward the exponent.
+* Fix `Decimal.to_string/2` raising `ArgumentError` for the `:xsd` output of
+  the largest values accepted by `Decimal.parse/1` (e.g.
+  `Decimal.new("1234567890123456789012345678901234E6144")`). The `:xsd` form
+  of an integer ends in `.0`, one digit more than `:normal`. The default
+  output `:max_digits` is now `6_179`, so every decimal within the default
+  parse limits can be rendered in every format.
 
 * Fix `Decimal.rem/2` and `Decimal.div_rem/2` returning ±Infinity as the
   remainder of a finite number divided by ±Infinity (e.g.

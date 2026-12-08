@@ -1229,6 +1229,26 @@ defmodule DecimalTest do
     end
   end
 
+  test "to_string/2 renders the largest in-range decimals in :xsd under the default limit" do
+    xsd = Decimal.to_string(~d"1234567890123456789012345678901234E6144", :xsd)
+    assert xsd == "1234567890123456789012345678901234" <> String.duplicate("0", 6144) <> ".0"
+    assert byte_size(xsd) == 6180
+
+    xsd = Decimal.to_string(~d"9.999999999999999999999999999999999E6177", :xsd)
+    assert xsd == String.duplicate("9", 34) <> String.duplicate("0", 6144) <> ".0"
+
+    xsd = Decimal.to_string(~d"1000000000000000000000000000000000E6144", :xsd)
+    assert xsd == "1" <> String.duplicate("0", 6177) <> ".0"
+
+    assert_raise ArgumentError, ~r/:xsd representation requires 6180 digits/, fn ->
+      Decimal.to_string(Decimal.new(1, 1, 6178), :xsd)
+    end
+
+    assert_raise ArgumentError, ~r/:normal representation requires 6180 digits/, fn ->
+      Decimal.to_string(Decimal.new(1, 1, 6179), :normal)
+    end
+  end
+
   @tag timeout: @bounded_smoke_timeout
   test "to_string/3 rejects huge expanded output before materializing it" do
     num = %Decimal{sign: 1, coef: 1, exp: 10_000_000}
