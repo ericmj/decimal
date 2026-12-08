@@ -1076,6 +1076,7 @@ defmodule Decimal do
   ## Exceptional conditions
 
     * If both numbers are ±Infinity `:invalid_operation` is signalled.
+    * If first number (numerator) is ±Infinity `:invalid_operation` is signalled.
     * If both numbers are ±0 `:invalid_operation` is signalled.
     * If second number (denominator) is ±0 `:division_by_zero` is signalled.
 
@@ -1093,13 +1094,10 @@ defmodule Decimal do
   def rem(%Decimal{coef: :inf}, %Decimal{coef: :inf}),
     do: error(:invalid_operation, "±Infinity / ±Infinity", %Decimal{coef: :NaN})
 
-  def rem(%Decimal{sign: sign1, coef: :inf}, %Decimal{}), do: %Decimal{sign: sign1, coef: 0}
+  def rem(%Decimal{coef: :inf}, %Decimal{}),
+    do: error(:invalid_operation, "remainder of ±Infinity", %Decimal{coef: :NaN})
 
-  def rem(%Decimal{sign: sign1}, %Decimal{coef: :inf} = num2) do
-    # TODO: Subnormal
-    # exponent?
-    %{num2 | sign: sign1}
-  end
+  def rem(%Decimal{} = num1, %Decimal{coef: :inf}), do: context(num1)
 
   def rem(%Decimal{coef: 0}, %Decimal{coef: 0}),
     do: error(:invalid_operation, "0 / 0", %Decimal{coef: :NaN})
@@ -1138,6 +1136,7 @@ defmodule Decimal do
   ## Exceptional conditions
 
     * If both numbers are ±Infinity `:invalid_operation` is signalled.
+    * If first number (numerator) is ±Infinity `:invalid_operation` is signalled.
     * If both numbers are ±0 `:invalid_operation` is signalled.
     * If second number (denominator) is ±0 `:division_by_zero` is signalled.
 
@@ -1159,7 +1158,8 @@ defmodule Decimal do
 
   def div_rem(%Decimal{sign: sign1, coef: :inf} = num1, %Decimal{sign: sign2}) do
     sign = if sign1 == sign2, do: 1, else: -1
-    {%{num1 | sign: sign}, %Decimal{sign: sign1, coef: 0}}
+    rem_error = error(:invalid_operation, "remainder of ±Infinity", %Decimal{coef: :NaN})
+    {%{num1 | sign: sign}, rem_error}
   end
 
   def div_rem(%Decimal{} = num1, %Decimal{coef: :inf} = num2) do
@@ -1169,7 +1169,7 @@ defmodule Decimal do
     sign = if sign1 == sign2, do: 1, else: -1
     # TODO: Subnormal
     # exponent?
-    {context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2}), %{num2 | sign: sign1}}
+    {context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2}), context(num1)}
   end
 
   def div_rem(%Decimal{coef: 0}, %Decimal{coef: 0}) do
@@ -1195,7 +1195,8 @@ defmodule Decimal do
         {result, exact_rem(num1, num2, result, ctx)}
 
       :zero ->
-        {context(%Decimal{sign: div_sign, coef: 0, exp: exp1 - exp2}, [], false, ctx), num1}
+        {context(%Decimal{sign: div_sign, coef: 0, exp: exp1 - exp2}, [], false, ctx),
+         context(num1, [], false, ctx)}
 
       {:error, error, reason, num} ->
         error(error, reason, {num, num}, ctx)
@@ -2687,7 +2688,7 @@ defmodule Decimal do
 
     cond do
       coef == 0 -> :zero
-      precision < 9 and coef > pow10(precision) -> integer_division_error()
+      precision < 9 and coef >= pow10(precision) -> integer_division_error()
       true -> {:ok, %Decimal{sign: div_sign, coef: coef, exp: 0}}
     end
   end
@@ -2725,7 +2726,7 @@ defmodule Decimal do
           true ->
             coef = Kernel.div(coef1 * pow10(digits - 1), coef2)
 
-            if coef > pow10(precision) do
+            if coef >= pow10(precision) do
               integer_division_error()
             else
               {:ok, %Decimal{sign: div_sign, coef: coef, exp: 0}}
@@ -2749,7 +2750,7 @@ defmodule Decimal do
   # entirely (for 34-digit operands the rounded product may equal `num1`).
   # Only the final remainder goes through the context, like any result. The
   # intermediates stay input-proportional: `integer_division/6` caps the
-  # quotient at `precision + 1` digits, which also bounds the exponent gap
+  # quotient at `precision` digits, which also bounds the exponent gap
   # the alignment bridges.
   #
   # The quotient is floor(|num1| / |num2|), so the difference is non-negative

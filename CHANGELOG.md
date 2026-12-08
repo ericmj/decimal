@@ -17,6 +17,34 @@
   zeros of an integer written without a fraction no longer count toward
   `:max_digits`; they count toward the exponent.
 
+* Fix `Decimal.rem/2` and `Decimal.div_rem/2` returning ±Infinity as the
+  remainder of a finite number divided by ±Infinity (e.g.
+  `Decimal.rem(5, "Infinity")`). The remainder is now the dividend, with its
+  sign, as the General Decimal Arithmetic spec defines it.
+
+* Fix `Decimal.rem/2` and `Decimal.div_rem/2` returning 0 as the remainder
+  of a ±Infinity dividend (e.g. `Decimal.rem("Infinity", 5)` and
+  `Decimal.rem("Infinity", 0)` returned 0, `Decimal.div_rem("Infinity", 5)`
+  returned `{Infinity, 0}`). The remainder now signals `:invalid_operation`,
+  so both raise `Decimal.Error` with the default context. When the signal
+  isn't trapped, `Decimal.rem/2` returns NaN and `Decimal.div_rem/2` returns
+  `{±Infinity, NaN}`. `Decimal.div_int/2` still returns ±Infinity.
+
+* Fix `Decimal.div_int/2`, `Decimal.rem/2` and `Decimal.div_rem/2` accepting
+  an integer quotient of exactly 10^precision, which has one digit more than
+  the precision (e.g. `Decimal.div_int(Decimal.new("1e34"), 1)` returned a
+  35-digit integer with the default context). They now signal
+  `:invalid_operation` with "integer division impossible, quotient too
+  large", as they already did for 10^precision + 1.
+
+* Fix `Decimal.div_rem/2` returning the dividend unrounded as the remainder
+  when the quotient is zero, so it could disagree with `Decimal.rem/2` (e.g.
+  `Decimal.div_rem(Decimal.new("1234567890123456789012345678901234e6144"),
+  Decimal.new("9999999999999999999999999999999999e6144"))` returned
+  `{0, 1.234567890123456789012345678901234E+6177}` while `Decimal.rem/2`
+  returned Infinity). The remainder now goes through the context like the
+  one from `Decimal.rem/2`, with the same result and signals.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
