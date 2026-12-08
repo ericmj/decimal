@@ -37,4 +37,13 @@ theorem representable_spec {x : Term} (h : «representable?/1» x = .ok Term.tru
     omega
   · simp at h
 
+theorem representable_nat {s : Int} {c : Nat} {e : Int}
+    (h : «representable?/1» (.tuple #[.integer s, .integer c, .integer e]) = .ok Term.true) :
+    c < 10 ^ 34 ∧ -6176 ≤ e ∧ e ≤ 6111 := by
+  obtain ⟨s', c', e', -, l, lo, hi, q⟩ := representable_spec h
+  simp only [Term.tuple.injEq, Array.mk.injEq, List.cons.injEq, Term.integer.injEq, and_true,
+    Int.natCast_inj] at q
+  obtain ⟨-, rfl, rfl⟩ := q
+  exact ⟨l, lo, hi⟩
+
 end DecimalLaws

@@ -7,6 +7,7 @@ public import Elixir.DecimalLaws
 public import Erlang.program
 public import DecimalLaws.Add
 public import DecimalLaws.Finite
+public import DecimalLaws.Representable
 public import DecimalLaws.AddRounded
 
 @[expose] public section
@@ -56,20 +57,6 @@ theorem sum_tuple (s1 c1 s2 c2 e : Int) (h : s1 * c1 + s2 * c2 ≠ 0) :
     · simp [n, Erlang.erlang.«-/1_integer»]; omega
     · simp [n]; omega
 
-theorem addM_exact (s1 : Int) (c1 : Nat) (s2 : Int) (c2 : Nat) (e : Int) (hs1 : s1 = 1 ∨ s1 = -1)
-    (hs2 : s2 = 1 ∨ s2 = -1) (h : s1 * c1 + s2 * c2 ≠ 0) :
-    addM s1 c1 e s2 c2 e = (sgn (s1 * c1 + s2 * c2), (s1 * c1 + s2 * c2).natAbs, e, false) := by
-  unfold addM sgn
-  by_cases z1 : c1 = 0 <;> by_cases z2 : c2 = 0
-  · subst z1 z2; simp at h
-  · subst z1; simp [zeroM, z2]; rcases hs2 with rfl | rfl <;> simp <;> omega
-  · subst z2; simp [zeroM, z1]; rcases hs1 with rfl | rfl <;> simp <;> omega
-  · simp [z1, z2, addSignM]
-    by_cases p : 0 < s1 * ↑c1 + s2 * ↑c2
-    · simp [p]; omega
-    · have n : s1 * ↑c1 + s2 * ↑c2 < 0 := by omega
-      simp [p, n]
-
 theorem sum_zero (s1 c1 s2 c2 e : Int) (h : s1 * c1 + s2 * c2 = 0) :
     «sum/2» (.tuple #[.integer s1, .integer c1, .integer e]) (.tuple #[.integer s2, .integer c2, .integer e]) =
       .ok (.atom "zero") := by
@@ -91,30 +78,17 @@ theorem add_exact (x y : Term) (requires : «add_exact:requires/2» x y = .ok Te
     intro h0
     rw [sum_zero _ _ _ _ _ h0] at hz
     simp [ne_atoms, boolT] at hz
-  rw [sum_tuple _ _ _ _ _ hv] at hz hr
-  simp only [Lynx.Except.ok_bind, «representable?/1», Lynx.Except.andAlso_eq_true, Term.true] at hr
-  obtain ⟨⟨⟨-, hlt⟩, hlo⟩, hhi⟩ := hr
-  simp only [Erlang.erlang.«</2_integers», Erlang.erlang.«>=/2_integers», Erlang.erlang.«=</2_integers»] at hlt hlo hhi
-  have hlt' := of_ite_true hlt
-  have hlo' := of_ite_true hlo
-  have hhi' := of_ite_true hhi
+  rw [sum_tuple _ _ _ _ _ hv, Lynx.Except.ok_bind] at hr
+  have b := representable_nat hr
   refine ⟨1, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
-  have hD := ofTable_inner Erlang.program.fun_table n
-  have am := addM_exact s1 c1 s2 c2 e1 hs1 hs2 hv
-  obtain ⟨w, hw, hwr⟩ := ctx4_writes (Dispatcher.ofTable Erlang.program.fun_table n)
-    (sgn (s1 * c1 + s2 * c2)) (s1 * (c1 : Int) + s2 * c2).natAbs e1 false
-  have wv : w = dec (sgn (s1 * c1 + s2 * c2)) (s1 * (c1 : Int) + s2 * c2).natAbs e1 :=
-    hw rfl (by omega) (by simp only [Nat.reducePow]; omega) hlo' hhi'
-  subst wv
-  have w1 := add_writes _ _ hD s1 c1 e1 s2 c2 e1 _ (by rw [am]; exact hwr)
-  simp only [Lynx.apply_eq, «add_exact:ensures/2», decimal_tuple, ofExcept_ok_bind,
-    sum_tuple _ _ _ _ _ hv]
-  obtain ⟨env1, g1, r1⟩ := w1 {} good_empty (fun a =>
-    Result.ofExcept (Erlang.erlang.«==/2» a (dec (sgn (s1 * c1 + s2 * c2)) (s1 * (c1 : Int) + s2 * c2).natAbs e1)))
-  unfold Lynx.sequential
-  rw [r1]
-  simp
+  have w := add_exact_writes _ _ (ofTable_inner Erlang.program.fun_table n) s1 c1 s2 c2 e1 hs1 hs2 hv b.1
+    b.2.1 b.2.2
+  apply seq_writes
+  simp only [Lynx.apply_eq, «add_exact:ensures/2», decimal_tuple, ofExcept_ok_bind, sum_tuple _ _ _ _ _ hv]
+  apply writes_bind w
+  simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
+  exact writes_ok _
 
 theorem exact_sum_tuple (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int) :
     «exact_sum/2» (.tuple #[.integer s1, .integer c1, .integer e1]) (.tuple #[.integer s2, .integer c2, .integer e2]) =
@@ -232,6 +206,60 @@ theorem sub_self (x : Term) (requires : «sub_self:requires/1» x = .ok Term.tru
   apply seq_writes
   simp only [Lynx.apply_eq, «sub_self:ensures/1», decimal_tuple, ofExcept_ok_bind, sub_code, el]
   apply writes_bind w
+  simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
+  exact writes_ok _
+
+theorem add_associative (x y z : Term) (requires : «add_associative:requires/3» x y z = .ok Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «add_associative:ensures/3» Erlang.program.fun_table depth x y z) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  simp only [«add_associative:requires/3», Term.true, Lynx.Except.andAlso_eq_true] at requires
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨fx, fy⟩, fz⟩, hxy⟩, hyz⟩, z12⟩, z23⟩, r12⟩, r23⟩, r123⟩ := requires
+  obtain ⟨s1, c1, e, hs1, rfl⟩ := finite_spec fx
+  obtain ⟨s2, c2, e2, hs2, rfl⟩ := finite_spec fy
+  obtain ⟨s3, c3, e3, hs3, rfl⟩ := finite_spec fz
+  simp [Erlang.erlang.«element/2»] at hxy hyz
+  subst hxy hyz
+  have v12 : s1 * (c1 : Int) + s2 * c2 ≠ 0 := by
+    intro h0
+    rw [sum_zero _ _ _ _ _ h0] at z12
+    simp [ne_atoms, boolT] at z12
+  have v23 : s2 * (c2 : Int) + s3 * c3 ≠ 0 := by
+    intro h0
+    rw [sum_zero _ _ _ _ _ h0] at z23
+    simp [ne_atoms, boolT] at z23
+  rw [sum_tuple _ _ _ _ _ v12, Lynx.Except.ok_bind] at r12 r123
+  rw [sum_tuple _ _ _ _ _ v23, Lynx.Except.ok_bind] at r23
+  have v123 : sgn (s1 * c1 + s2 * c2) * ((s1 * (c1 : Int) + s2 * c2).natAbs : Int) + s3 * c3 ≠ 0 := by
+    intro h0
+    rw [sum_zero _ _ _ _ _ h0, Lynx.Except.ok_bind] at r123
+    obtain ⟨_, _, _, -, -, -, -, h⟩ := representable_spec r123
+    cases h
+  rw [sum_tuple _ _ _ _ _ v123, Lynx.Except.ok_bind] at r123
+  have b12 := representable_nat r12
+  have b23 := representable_nat r23
+  have b123 := representable_nat r123
+  rw [sgn_mul_natAbs] at b123
+  refine ⟨1, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
+  have hD := ofTable_inner Erlang.program.fun_table n
+  have L1 := add_exact_writes _ _ hD s1 c1 s2 c2 e hs1 hs2 v12 b12.1 b12.2.1 b12.2.2
+  have L2 := add_exact_writes _ _ hD (sgn (s1 * c1 + s2 * c2)) (s1 * (c1 : Int) + s2 * c2).natAbs s3 c3 e
+    (sgn_cases _) hs3 v123 (by rw [sgn_mul_natAbs]; exact b123.1) b12.2.1 b12.2.2
+  have R1 := add_exact_writes _ _ hD s2 c2 s3 c3 e hs2 hs3 v23 b23.1 b23.2.1 b23.2.2
+  have v123' : s1 * (c1 : Int) + sgn (s2 * c2 + s3 * c3) * ((s2 * (c2 : Int) + s3 * c3).natAbs : Int) ≠ 0 := by
+    rw [sgn_mul_natAbs, ← Int.add_assoc]
+    rw [sgn_mul_natAbs] at v123
+    exact v123
+  have R2 := add_exact_writes _ _ hD s1 c1 (sgn (s2 * c2 + s3 * c3)) (s2 * (c2 : Int) + s3 * c3).natAbs e
+    hs1 (sgn_cases _) v123' (by rw [sgn_mul_natAbs, ← Int.add_assoc]; exact b123.1) b12.2.1 b12.2.2
+  apply seq_writes
+  simp only [Lynx.apply_eq, «add_associative:ensures/3», decimal_tuple, ofExcept_ok_bind]
+  apply writes_bind L1
+  apply writes_bind L2
+  apply writes_bind R1
+  apply writes_bind R2
+  rw [sgn_mul_natAbs, sgn_mul_natAbs, Int.add_assoc]
   simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
   exact writes_ok _
 

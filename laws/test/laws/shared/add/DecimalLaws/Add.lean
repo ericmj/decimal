@@ -114,4 +114,36 @@ theorem add_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (c1 :
           Result.tryWith_ok, add_align_ok c1 e1 c2 e2 ee, rok_bind, min_int, add_coefs_ok]
         exact hG
 
+theorem addM_exact (s1 : Int) (c1 : Nat) (s2 : Int) (c2 : Nat) (e : Int) (hs1 : s1 = 1 ∨ s1 = -1)
+    (hs2 : s2 = 1 ∨ s2 = -1) (h : s1 * c1 + s2 * c2 ≠ 0) :
+    addM s1 c1 e s2 c2 e = (sgn (s1 * c1 + s2 * c2), (s1 * c1 + s2 * c2).natAbs, e, false) := by
+  unfold addM sgn
+  by_cases z1 : c1 = 0 <;> by_cases z2 : c2 = 0
+  · subst z1 z2; simp at h
+  · subst z1; simp [zeroM, z2]; rcases hs2 with rfl | rfl <;> simp <;> omega
+  · subst z2; simp [zeroM, z1]; rcases hs1 with rfl | rfl <;> simp <;> omega
+  · simp [z1, z2, addSignM]
+    by_cases p : 0 < s1 * ↑c1 + s2 * ↑c2
+    · simp [p]; omega
+    · have n : s1 * ↑c1 + s2 * ↑c2 < 0 := by omega
+      simp [p, n]
+
+theorem sgn_cases (v : Int) : sgn v = 1 ∨ sgn v = -1 := by
+  unfold sgn; split <;> simp
+
+theorem sgn_mul_natAbs (v : Int) : sgn v * (v.natAbs : Int) = v := by
+  unfold sgn; split <;> omega
+
+/-- `add/2` of two finite decimals with the same exponent whose exact sum is
+nonzero and representable returns that sum. -/
+theorem add_exact_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (c1 : Nat) (s2 : Int)
+    (c2 : Nat) (e : Int) (hs1 : s1 = 1 ∨ s1 = -1) (hs2 : s2 = 1 ∨ s2 = -1) (hv : s1 * c1 + s2 * c2 ≠ 0)
+    (lt : (s1 * (c1 : Int) + s2 * c2).natAbs < 10 ^ 34) (lo : -6176 ≤ e) (hi : e ≤ 6111) :
+    Writes («add/2» D (dec s1 c1 e) (dec s2 c2 e))
+      (dec (sgn (s1 * c1 + s2 * c2)) (s1 * (c1 : Int) + s2 * c2).natAbs e) := by
+  obtain ⟨w, hw, hwr⟩ := ctx4_writes D' (sgn (s1 * c1 + s2 * c2)) (s1 * (c1 : Int) + s2 * c2).natAbs e false
+  have wv := hw rfl (by omega) lt lo hi
+  subst wv
+  exact add_writes D D' hD s1 c1 e s2 c2 e _ (by rw [addM_exact s1 c1 s2 c2 e hs1 hs2 hv]; exact hwr)
+
 end DecimalLaws

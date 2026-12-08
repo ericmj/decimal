@@ -42,6 +42,28 @@ defmodule Decimal.DivLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.div_rem_identity x y requires
       """
+
+    law div_rem_split(x, y),
+      requires:
+        representable?(x) and representable?(y) and elem(y, 1) != 0 and
+          quotient_fits?(decimal(x), decimal(y)),
+      ensures:
+        Decimal.div_rem(decimal(x), decimal(y)) ==
+          {Decimal.div_int(decimal(x), decimal(y)), Decimal.rem(decimal(x), decimal(y))},
+      proof: ~LEAN"""
+      exact DecimalLaws.div_rem_split x y requires
+      """
+
+    law div_mult(x, y),
+      requires:
+        finite?(x) and finite?(y) and elem(y, 1) != 0 and representable?(product(x, y)) and
+          abs(elem(product(x, y), 2)) <= 3000 and abs(elem(y, 2)) <= 3000,
+      ensures:
+        value_compare(Decimal.div(Decimal.mult(decimal(x), decimal(y)), decimal(y)), decimal(x)) ==
+          :eq,
+      proof: ~LEAN"""
+      exact DecimalLaws.div_mult x y requires
+      """
   end
 
   # The quotient is within half a unit in its last place of x / y, and has 34
@@ -77,4 +99,7 @@ defmodule Decimal.DivLawsTest do
 
   defp signed(%Decimal{sign: sign, coef: coef, exp: exp}, base),
     do: sign * coef * pow10(exp - base)
+
+  def product({sign1, coef1, exp1}, {sign2, coef2, exp2}),
+    do: {sign1 * sign2, coef1 * coef2, exp1 + exp2}
 end
