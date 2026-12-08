@@ -52,9 +52,9 @@ defmodule Decimal do
 
   `parse/1`, `parse/2`, `cast/1`, `cast/2`, `to_string/2`, and `to_string/3`
   apply IEEE 754 decimal128 limits by default: `:max_digits` of 34,
-  `:max_exponent` of 6 144, and a `:max_digits` for output of 6 178
-  (precision + emax — large enough to render any in-range decimal128 in any
-  format). These defaults reject the pathological inputs described in
+  `:max_exponent` of 6 144, and a `:max_digits` for output of 6 179
+  (precision + emax + 1 — large enough to render any in-range decimal128 in
+  any format). These defaults reject the pathological inputs described in
   CVE-2026-32686 without materializing them. Pass options on the explicit
   arities to override; pass `:infinity` to disable a limit entirely.
 
@@ -180,12 +180,13 @@ defmodule Decimal do
           {:max_digits, non_neg_integer | :infinity}
 
   # IEEE 754 decimal128 defaults: precision = 34, emax = 6_144, emin = -6_143.
-  # The to_string default is precision + emax (34 + 6_144), which is the
-  # worst-case `:normal` digit-character count for any in-range decimal128
-  # value.
+  # The to_string default is precision + emax + 1 (34 + 6_144 + 1), which is
+  # the worst-case `:xsd` digit-character count for any in-range decimal128
+  # value: the `:normal` worst case plus the fractional zero `:xsd` appends to
+  # an integer.
   @default_max_digits 34
   @default_max_exponent 6_144
-  @default_to_string_max_digits 6_178
+  @default_to_string_max_digits 6_179
 
   # A literal map is a compile-time constant, so the limits `parse/1`, `new/1`
   # and `cast/1` always use cost no allocation.
