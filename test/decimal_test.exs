@@ -422,6 +422,10 @@ defmodule DecimalTest do
     assert Decimal.sub(~d"-0", ~d"0") == d(-1, 0, 0)
     assert Decimal.sub(~d"-0", ~d"-0") == d(1, 0, 0)
     assert Decimal.add(~d"5", ~d"nan") == d(1, :NaN, 0)
+    assert Decimal.sub(~d"5", ~d"nan") == d(1, :NaN, 0)
+    assert Decimal.sub(~d"5", ~d"-nan") == d(-1, :NaN, 0)
+    assert Decimal.sub(~d"nan", ~d"-nan") == d(1, :NaN, 0)
+    assert Decimal.sub(~d"-nan", ~d"nan") == d(-1, :NaN, 0)
 
     Context.with(%Context{precision: 5, rounding: :floor}, fn ->
       assert Decimal.sub(~d"2", ~d"2") == d(-1, 0, 0)
