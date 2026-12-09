@@ -1571,8 +1571,7 @@ defmodule Decimal do
   """
   doc_since("1.7.0")
   @spec sqrt(decimal) :: t
-  def sqrt(%Decimal{coef: :NaN} = num),
-    do: error(:invalid_operation, "operation on NaN", num)
+  def sqrt(%Decimal{coef: :NaN} = num), do: num
 
   def sqrt(%Decimal{coef: 0, exp: exp} = num),
     do: context(%{num | exp: exp >>> 1})

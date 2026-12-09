@@ -1785,6 +1785,12 @@ defmodule DecimalTest do
     end)
   end
 
+  test "sqrt/1 of NaN" do
+    assert Decimal.sqrt(~d"nan") == d(1, :NaN, 0)
+    assert Decimal.sqrt(~d"-nan") == d(-1, :NaN, 0)
+    assert Context.get().flags == []
+  end
+
   test "sqrt/1 of a negative number" do
     assert_raise Error, "invalid_operation: less than zero", fn ->
       Decimal.sqrt(~d"-4")
