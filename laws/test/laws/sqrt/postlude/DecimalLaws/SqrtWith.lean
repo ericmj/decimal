@@ -31,6 +31,12 @@ A computation that raises an exception leaves an environment (`Raises`), and
 the default context records the signal and raises its `Decimal.Error`
 (`trap_raises`), which `trapped/1` turns into its signal, its reason and the
 flags, sorted (`trapped_reach`).
+
+`untrapped/1` runs its function under a context without traps (`UCtx`,
+`with_reach_u`). A signal under it is recorded in the flags and the
+operation's result returned (`signal_leaves`), and a function that returns `v`
+and leaves flags `F` (`Leaves`) makes `untrapped/1` return `v` and `F` sorted
+(`untrapped_reach`).
 -/
 
 namespace DecimalLaws
@@ -339,5 +345,179 @@ theorem trapped_then (env0 : Environment) (n : Nat) (f : Term) (a : String) (rea
   obtain ⟨env1, h⟩ := trapped_reach env0 n f a reason hbody
   obtain ⟨env2, h2⟩ := hk env1
   exact ⟨env2, Reach.bind h h2⟩
+
+/-- The entries of a context map with the default precision, rounding, emin
+and emax, flags `F` and no traps. -/
+structure UCtx (E : List (Term × Term)) (F : Term) : Prop where
+  struct : Term.mapLookup E (.atom "__struct__") = some (.atom "Elixir.Decimal.Context")
+  prec : Term.mapLookup E (.atom "precision") = some (.integer 34)
+  round : Term.mapLookup E (.atom "rounding") = some (.atom "half_up")
+  emin : Term.mapLookup E (.atom "emin") = some (.integer (-6143))
+  emax : Term.mapLookup E (.atom "emax") = some (.integer 6144)
+  flags : Term.mapLookup E (.atom "flags") = some F
+  trapsK : Term.mapLookup E (.atom "traps") = some .nil
+
+theorem UCtx.put {E : List (Term × Term)} {F : Term} (h : UCtx E F) (F' : Term) :
+    UCtx (Term.mapPut (.atom "flags") F' E) F' where
+  struct := by rw [lookup_flags_put]; simpa using h.struct
+  prec := by rw [lookup_flags_put]; simpa using h.prec
+  round := by rw [lookup_flags_put]; simpa using h.round
+  emin := by rw [lookup_flags_put]; simpa using h.emin
+  emax := by rw [lookup_flags_put]; simpa using h.emax
+  flags := by rw [lookup_flags_put]; simp
+  trapsK := by rw [lookup_flags_put]; simpa using h.trapsK
+
+theorem uk_struct {E : List (Term × Term)} {F : Term} (h : UCtx E F) :
+    Term.getMapKeys [.atom "__struct__"] (.map E) = [.atom "Elixir.Decimal.Context"] :=
+  gmk (by simp [List.mapM_cons, h.struct])
+
+theorem uk_flags {E : List (Term × Term)} {F : Term} (h : UCtx E F) :
+    Term.getMapKeys [.atom "flags"] (.map E) = [F] :=
+  gmk (by simp [List.mapM_cons, h.flags])
+
+theorem uk_handle {E : List (Term × Term)} {F : Term} (h : UCtx E F) :
+    Term.getMapKeys [.atom "__struct__", .atom "flags", .atom "traps"] (.map E) =
+      [.atom "Elixir.Decimal.Context", F, .nil] :=
+  gmk (by simp [List.mapM_cons, h.struct, h.flags, h.trapsK])
+
+theorem uk_validate {E : List (Term × Term)} {F : Term} (h : UCtx E F) :
+    Term.getMapKeys [.atom "__struct__", .atom "emax", .atom "emin", .atom "precision", .atom "rounding"]
+      (.map E) = [.atom "Elixir.Decimal.Context", .integer 6144, .integer (-6143), .integer 34,
+        .atom "half_up"] :=
+  gmk (by simp [List.mapM_cons, h.struct, h.emax, h.emin, h.prec, h.round])
+
+theorem validate_u {E : List (Term × Term)} {F : Term} (h : UCtx E F) :
+    Elixir.Decimal.Context.«validate!/1» (.map E) = .ok (.atom "ok") := by
+  simp only [Elixir.Decimal.Context.«validate!/1», uk_validate h]
+  rfl
+
+theorem ctx_set_reach_u (D : Dispatcher) {E : List (Term × Term)} {F : Term} (h : UCtx E F)
+    (env : Environment) :
+    Reach env (Elixir.Decimal.Context.«set/1» D (.map E)) (.atom "ok")
+      { env with pdict := Term.mapPut ctxKey (.map E) env.pdict } := by
+  obtain ⟨w, hw⟩ := put_reach D ctxKey (.map E) env
+  simp only [Elixir.Decimal.Context.«set/1», uk_struct h, validate_u h, Result.ofExcept_ok, rok_bind]
+  exact Reach.bind hw (Reach.ok _ _)
+
+theorem ctxVal_put_u (env : Environment) (C : Term) (hC : C ≠ .atom "undefined") :
+    ctxVal { env with pdict := Term.mapPut ctxKey C env.pdict } = C := by
+  simp only [ctxVal, lookupCtx]
+  rw [lookup_mapPut]
+  simp only [Option.getD_some]
+
+theorem record_one_u (a : String) :
+    «record_signals/4» (.list [.atom a]) .nil .nil (.atom "nil") =
+      .ok (.tuple #[.list [.atom a], .atom "nil"]) := by
+  have m0 : Erlang.lists.«member/2» (.atom a) Term.nil = .ok (.atom "false") := by
+    rw [Erlang.lists.«member/2»]; rfl
+  have e0 : Erlang.erlang.«==/2» (.atom "nil") (.atom "nil") = .ok (.atom "true") := rfl
+  show «record_signals/4» (.cons (.atom a) .nil) .nil .nil (.atom "nil") = _
+  rw [«record_signals/4»]
+  simp only [m0, e0, Lynx.Except.ok_bind, Lynx.Except.pure_eq_ok, Lynx.Except.andAlso_true]
+  rw [«record_signals/4»]
+  rfl
+
+theorem update_flags_u {E : List (Term × Term)} {F : Term} (h : UCtx E F) (F' : Term) :
+    Erlang.maps.«update/3» (.atom "flags") F' (.map E) = .ok (.map (Term.mapPut (.atom "flags") F' E)) := by
+  have hf := h.flags
+  simp only [Term.mapLookup] at hf
+  have found : (E.find? fun entry => Term.equalExact (Term.fuel (.atom "flags") entry.1) (.atom "flags")
+      entry.1).isSome = true := by
+    revert hf; cases E.find? _ <;> simp
+  simp only [Erlang.maps.«update/3», found, ite_true]
+
+/-- A signal under a context without traps or flags is recorded in the flags,
+and the operation's result returned. -/
+theorem signal_reach (D : Dispatcher) {E : List (Term × Term)} (h : UCtx E .nil) (a : String)
+    (reason R : Term) (env : Environment) (henv : ctxVal env = .map E) :
+    Reach env («handle_error/4» D (.atom a) reason R (.atom "nil")) (.tuple #[.atom "ok", R])
+      { env with pdict := Term.mapPut ctxKey (.map (Term.mapPut (.atom "flags") (.list [.atom a]) E)) env.pdict } := by
+  have hl : Erlang.erlang.«is_list/1» (.atom a) = .ok Term.false := rfl
+  simp only [«handle_error/4», hl, Result.ofExcept_ok, Term.false, rguard_false, «do_handle_error/4»,
+    Term.isMember, atom_equalExact, String.reduceEq, decide_false, decide_true, Bool.false_eq_true,
+    List.any_cons, List.any_nil, Bool.or_false, Bool.false_or, ite_true, ite_false, Result.guard_eq,
+    Result.tryWith_ok, Term.atom.injEq, imp_self, reduceCtorEq, forall_const]
+  rw [ctx_get_bind]
+  refine Reach.get ?_
+  rw [henv]
+  simp only [rok_bind, uk_handle h, record_one_u, Result.ofExcept_ok, Term.list_cons, Term.list_nil,
+    ne_exact_cons_nil, Term.true, Erlang.erlang.«is_map/1», update_flags_u h]
+  rw [record_one_u]
+  have ne1 : Erlang.erlang.«=/=/2» (.list [.atom a]) .nil = .ok Term.true := ne_exact_cons_nil _ _
+  simp only [Result.ofExcept_ok, rok_bind, ne1, Term.true, Result.tryWith_ok, bind_assoc]
+  exact Reach.bind (ctx_set_reach_u D (h.put _) env) (Reach.ok _ _)
+
+/-- `Context.with/2` with a context without traps runs the function with that
+context in the process dictionary. -/
+theorem with_reach_u (env0 : Environment) (D : Dispatcher) {E : List (Term × Term)} (h : UCtx E .nil)
+    (f : Term) (hf : Erlang.erlang.«is_function/2» f (.integer 0) = .ok Term.true) (v : Term)
+    (hbody : ∀ env, ctxVal env = .map E → ∃ env', Reach env (D.call f #[]) v env') :
+    ∃ env', Reach env0 (Elixir.Decimal.Context.«with/2» D (.map E) f) v env' := by
+  obtain ⟨w, hw⟩ := put_reach D ctxKey (.map E) env0
+  obtain ⟨env2, h2⟩ := hbody _ (ctxVal_put_u env0 (.map E) (by simp))
+  simp only [Elixir.Decimal.Context.«with/2», uk_struct h, hf, Result.ofExcept_ok, Term.true, rguard_true,
+    validate_u h, rok_bind]
+  have after : ∀ (t X : Term) (env : Environment), ∃ env', Reach env
+      ((Result.ok t).guard (fun _ => pure X) (fun _ => pure w) >>= fun _8 =>
+        Elixir.Process.«put/2» D (Term.atom "$decimal_context") _8 >>= fun _ => pure v) v env' := by
+    intro t X env
+    simp only [Result.guard_eq, Result.tryWith_ok]
+    split
+    · obtain ⟨u, hu⟩ := put_reach D ctxKey X env
+      exact ⟨_, Reach.bind (Reach.ok _ _) (Reach.bind hu (Reach.ok _ _))⟩
+    · obtain ⟨u, hu⟩ := put_reach D ctxKey w env
+      exact ⟨_, Reach.bind (Reach.ok _ _) (Reach.bind hu (Reach.ok _ _))⟩
+  obtain ⟨env3, h3⟩ := after (w.isMember [Term.atom "false", Term.atom "nil"]) _ env2
+  exact ⟨env3, Reach.bind hw (Reach.tryWith h2 h3)⟩
+
+/-- From `env`, `r` returns `v` and leaves a context without traps whose
+flags are `F` in the process dictionary. -/
+def Leaves (r : Result Term) (env : Environment) (v F : Term) : Prop :=
+  ∃ env1 E1, Reach env r v env1 ∧ ctxVal env1 = .map E1 ∧ UCtx E1 F
+
+/-- `untrapped/1` of a function that, from a context without traps or flags,
+returns `v` and leaves flags `F`, returns `v` and `F` sorted. -/
+theorem untrapped_reach (env0 : Environment) (n : Nat) (f v F F' : Term)
+    (hbody : ∀ env E, UCtx E .nil → ctxVal env = .map E →
+      Leaves ((Dispatcher.ofTable Erlang.program.fun_table n).call f #[]) env v F)
+    (hs : Erlang.lists.«sort/1» F = .ok F') :
+    ∃ env', Reach env0 («untrapped/1» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) f)
+      (.tuple #[v, F']) env' := by
+  simp only [«untrapped/1», pure_bind]
+  apply with_reach_u env0 _ (by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) _ rfl
+  intro env henv
+  obtain ⟨env1, E1, h1, he1, hE1⟩ := hbody env _ (by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) henv
+  refine ⟨env1, ?_⟩
+  simp only [Erlang.program.«Elixir.Decimal.SqrtLawsTest:-untrapped/1-fun-0-/0».call,
+    «-untrapped/1-fun-0-/1»]
+  refine Reach.bind h1 ?_
+  rw [bind_assoc, ctx_get_bind]
+  refine Reach.get ?_
+  rw [he1]
+  simp only [rok_bind, uk_flags hE1, hs, Result.ofExcept_ok, pure_bind]
+  exact Reach.ok _ _
+
+theorem untrapped_then (env0 : Environment) (n : Nat) (f v F F' : Term) (k : Term → Result Term) (w : Term)
+    (hbody : ∀ env E, UCtx E .nil → ctxVal env = .map E →
+      Leaves ((Dispatcher.ofTable Erlang.program.fun_table n).call f #[]) env v F)
+    (hs : Erlang.lists.«sort/1» F = .ok F')
+    (hk : ∀ env, ∃ env', Reach env (k (.tuple #[v, F'])) w env') :
+    ∃ env', Reach env0 («untrapped/1» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) f >>= k) w env' := by
+  obtain ⟨env1, h⟩ := untrapped_reach env0 n f v F F' hbody hs
+  obtain ⟨env2, h2⟩ := hk env1
+  exact ⟨env2, Reach.bind h h2⟩
+
+/-- A signal under a context without traps or flags, followed by the match
+every caller of `error/4` makes on its reply, returns the operation's result
+and leaves the signal in the flags. -/
+theorem signal_leaves (D : Dispatcher) {E : List (Term × Term)} (h : UCtx E .nil) (a : String)
+    (reason R : Term) (env : Environment) (henv : ctxVal env = .map E) (k : Term → Result Term)
+    (hk : k (.tuple #[.atom "ok", R]) = .ok R) :
+    Leaves («handle_error/4» D (.atom a) reason R (.atom "nil") >>= k) env R (.list [.atom a]) := by
+  have r := signal_reach D h a reason R env henv
+  refine ⟨_, Term.mapPut (.atom "flags") (.list [.atom a]) E, Reach.bind r ?_, ctxVal_put_u env _ (by simp),
+    h.put _⟩
+  rw [hk]
+  exact Reach.ok _ _
 
 end DecimalLaws

@@ -214,4 +214,50 @@ theorem trapped_sqrt_nan (s : Term) (requires : «trapped_sqrt_nan:requires/1» 
       intro env
       exact ⟨env, by rw [eq_self_true]; exact Reach.ok _ _⟩
 
+theorem untrapped_sqrt_negative (x : Term)
+    (requires : «untrapped_sqrt_negative:requires/1» x = .ok Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «untrapped_sqrt_negative:ensures/1» Erlang.program.fun_table depth x) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  simp only [«untrapped_sqrt_negative:requires/1», Term.true, Lynx.Except.andAlso_eq_true] at requires
+  obtain ⟨⟨fx, hs⟩, hc⟩ := requires
+  obtain ⟨t, c, e0, -, rfl⟩ := finite_spec fx
+  simp [Erlang.erlang.«element/2», cmp_ne, cmp_eq, boolT] at hs hc
+  subst hs
+  refine ⟨3, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 3 := ⟨depth - 3, by omega⟩
+  simp only [Lynx.apply_eq, «untrapped_sqrt_negative:ensures/1», pure_bind]
+  suffices h : ∃ env', Reach {} _ Term.true env' by
+    obtain ⟨env', h⟩ := h
+    exact seq_reach h
+  apply untrapped_then {} (n + 2) _ _ (.list [.atom "invalid_operation"]) _ (hs := sort_one _)
+  case hbody =>
+    intro env E hE henv
+    simp only [Erlang.program.«Elixir.Decimal.SqrtLawsTest:-untrapped_sqrt_negative:ensures/1-fun-0-/0».call,
+      «-untrapped_sqrt_negative:ensures/1-fun-0-/1», decimal_tuple, Result.ofExcept_ok, rok_bind]
+    rw [ofTable_succ, «sqrt/1».eq_def]
+    dsimp only [Dispatcher.step]
+    dl_maps
+    split
+    · rename_i h; simp at h; omega
+    · exact signal_leaves _ hE _ _ _ env henv _ rfl
+  case hk =>
+    intro env
+    simp only [«nan/1», Lynx.Except.pure_eq_ok, Result.ofExcept_ok, rok_bind, Result.andAlso_eq]
+    refine reach_bind_ex (reach_ofExcept env _ Term.true (by rfl)) ?_
+    simp only [Term.true]
+    apply untrapped_then env (n + 2) _ _ (.list [.atom "invalid_operation"]) _ (hs := sort_one _)
+    case hbody =>
+      intro env E hE henv
+      simp only [Erlang.program.«Elixir.Decimal.SqrtLawsTest:-untrapped_sqrt_negative:ensures/1-fun-1-/0».call,
+        «-untrapped_sqrt_negative:ensures/1-fun-1-/0», «infinity/1», Lynx.Except.pure_eq_ok, Result.ofExcept_ok,
+        rok_bind]
+      rw [ofTable_succ, «sqrt/1».eq_def]
+      dsimp only [Dispatcher.step]
+      dl_maps
+      exact signal_leaves _ hE _ _ _ env henv _ rfl
+    case hk =>
+      intro env
+      exact ⟨env, reach_ofExcept env _ Term.true (by rfl)⟩
+
 end DecimalLaws

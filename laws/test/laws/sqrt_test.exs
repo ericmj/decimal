@@ -72,6 +72,15 @@ defmodule Decimal.SqrtLawsTest do
       exact DecimalLaws.trapped_sqrt_negative x requires
       """
 
+    law untrapped_sqrt_negative(x),
+      requires: finite?(x) and elem(x, 0) == -1 and elem(x, 1) != 0,
+      ensures:
+        untrapped(fn -> Decimal.sqrt(decimal(x)) end) == {nan(1), [:invalid_operation]} and
+          untrapped(fn -> Decimal.sqrt(infinity(-1)) end) == {nan(1), [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.untrapped_sqrt_negative x requires
+      """
+
     law trapped_sqrt_nan(s),
       requires: s in [1, -1],
       ensures:
@@ -120,6 +129,15 @@ defmodule Decimal.SqrtLawsTest do
   # leaves, sorted.
   def flags_after(fun) do
     Decimal.Context.with(%Decimal.Context{}, fn ->
+      result = fun.()
+      {result, :lists.sort(Decimal.Context.get().flags)}
+    end)
+  end
+
+  # The result of the function with no trap enabled, and the context flags it
+  # leaves, sorted.
+  def untrapped(fun) do
+    Decimal.Context.with(%Decimal.Context{traps: []}, fn ->
       result = fun.()
       {result, :lists.sort(Decimal.Context.get().flags)}
     end)
