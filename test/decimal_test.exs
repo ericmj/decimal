@@ -1785,6 +1785,22 @@ defmodule DecimalTest do
     end)
   end
 
+  test "sqrt/1 of a negative number" do
+    assert_raise Error, "invalid_operation: less than zero", fn ->
+      Decimal.sqrt(~d"-4")
+    end
+
+    Context.with(%Context{traps: []}, fn ->
+      assert Decimal.sqrt(~d"-4") == d(1, :NaN, 0)
+      assert Context.get().flags == [:invalid_operation]
+    end)
+
+    Context.with(%Context{traps: []}, fn ->
+      assert Decimal.sqrt(~d"-inf") == d(1, :NaN, 0)
+      assert Context.get().flags == [:invalid_operation]
+    end)
+  end
+
   test "sqrt/1 inexact roots at default precision" do
     # 34-significant-digit references for well-known constants; sqrt(1e33)
     # exercises the odd-exponent scaling path.
