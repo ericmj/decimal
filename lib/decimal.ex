@@ -1036,7 +1036,7 @@ defmodule Decimal do
     %{num1 | sign: sign}
   end
 
-  def div_int(%Decimal{sign: sign1, exp: exp1}, %Decimal{sign: sign2, coef: :inf, exp: exp2}) do
+  def div_int(%Decimal{sign: sign1}, %Decimal{sign: sign2, coef: :inf}) do
     sign = if sign1 == sign2, do: 1, else: -1
     context(%Decimal{sign: sign, coef: 0, exp: 0})
   end
@@ -1164,10 +1164,7 @@ defmodule Decimal do
     {%{num1 | sign: sign}, rem_error}
   end
 
-  def div_rem(%Decimal{} = num1, %Decimal{coef: :inf} = num2) do
-    %Decimal{sign: sign1, exp: exp1} = num1
-    %Decimal{sign: sign2, exp: exp2} = num2
-
+  def div_rem(%Decimal{sign: sign1} = num1, %Decimal{sign: sign2, coef: :inf}) do
     sign = if sign1 == sign2, do: 1, else: -1
     {context(%Decimal{sign: sign, coef: 0, exp: 0}), context(num1)}
   end
