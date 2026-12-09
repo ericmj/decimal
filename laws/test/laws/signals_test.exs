@@ -81,6 +81,66 @@ defmodule Decimal.SignalsLawsTest do
       exact DecimalLaws.invalid_round_infinity s n mode requires
       """
 
+    law trapped_add_infinities(s),
+      requires: s in [1, -1],
+      ensures:
+        trapped(fn -> Decimal.add(infinity(s), infinity(-s)) end) ==
+          {:invalid_operation, "adding +Infinity and -Infinity", [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.trapped_add_infinities s requires
+      """
+
+    law trapped_division_by_zero(x, e),
+      requires: finite?(x) and elem(x, 1) != 0 and is_integer(e),
+      ensures:
+        trapped(fn -> Decimal.div(decimal(x), zero(e)) end) ==
+          {:division_by_zero, nil, [:division_by_zero]} and
+          trapped(fn -> Decimal.div_int(decimal(x), zero(e)) end) ==
+            {:division_by_zero, nil, [:division_by_zero]},
+      proof: ~LEAN"""
+      exact DecimalLaws.trapped_division_by_zero x e requires
+      """
+
+    law trapped_zero_by_zero(e1, e2),
+      requires: is_integer(e1) and is_integer(e2),
+      ensures:
+        trapped(fn -> Decimal.div(zero(e1), zero(e2)) end) ==
+          {:invalid_operation, "0 / 0", [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.trapped_zero_by_zero e1 e2 requires
+      """
+
+    law trapped_zero_times_infinity(s, e),
+      requires: s in [1, -1] and is_integer(e),
+      ensures:
+        trapped(fn -> Decimal.mult(zero(e), infinity(s)) end) ==
+          {:invalid_operation, "0 * ±Infinity", [:invalid_operation]} and
+          trapped(fn -> Decimal.mult(infinity(s), zero(e)) end) ==
+            {:invalid_operation, "0 * ±Infinity", [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.trapped_zero_times_infinity s e requires
+      """
+
+    law trapped_round_infinity(s, n, mode),
+      requires: s in [1, -1] and is_integer(n) and mode in @modes,
+      ensures:
+        trapped(fn -> Decimal.round(infinity(s), n, mode) end) ==
+          {:invalid_operation, "rounding ±Infinity", [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.trapped_round_infinity s n mode requires
+      """
+
+    law compare_nan_raises(x),
+      requires: finite?(x),
+      ensures:
+        untrapped_raise(fn -> Decimal.compare(decimal(x), nan(1)) end) ==
+          {:invalid_operation, "operation on NaN", [:invalid_operation]} and
+          untrapped_raise(fn -> Decimal.compare(nan(1), decimal(x)) end) ==
+            {:invalid_operation, "operation on NaN", [:invalid_operation]},
+      proof: ~LEAN"""
+      exact DecimalLaws.compare_nan_raises x requires
+      """
+
     law add_flags(x, y),
       requires:
         finite?(x) and finite?(y) and exact_sum(x, y) != :zero and
@@ -115,6 +175,24 @@ defmodule Decimal.SignalsLawsTest do
       result = fun.()
       {result, :lists.sort(Decimal.Context.get().flags)}
     end)
+  end
+
+  # The signal and reason of the `Decimal.Error` the function raises in a
+  # context with the default traps, and the context flags it leaves, sorted.
+  def trapped(fun) do
+    Decimal.Context.with(%Decimal.Context{}, fn -> rescue_error(fun) end)
+  end
+
+  # As `trapped/1`, with no trap enabled.
+  def untrapped_raise(fun) do
+    Decimal.Context.with(%Decimal.Context{traps: []}, fn -> rescue_error(fun) end)
+  end
+
+  def rescue_error(fun) do
+    {:ok, fun.()}
+  rescue
+    error in Decimal.Error ->
+      {error.signal, error.reason, :lists.sort(Decimal.Context.get().flags)}
   end
 
   # The context flags after running the function, sorted.
