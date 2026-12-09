@@ -1459,16 +1459,26 @@ defmodule Decimal do
       coef == 0 ->
         %Decimal{sign: sign, coef: 0, exp: 0}
 
-      # A coefficient that does not end in zero is already minimal, so the
-      # input struct is the normalized value - no need to rebuild it.
+      # A coefficient that does not end in zero has nothing to strip before
+      # rounding, so the input struct goes to the context as it is.
       Kernel.rem(coef, 10) != 0 ->
-        context(num)
+        num |> context() |> strip_rounded()
 
       true ->
         {coef, exp} = strip_trailing_zeros(coef, exp)
-        %Decimal{sign: sign, coef: coef, exp: exp} |> context()
+        %Decimal{sign: sign, coef: coef, exp: exp} |> context() |> strip_rounded()
     end
   end
+
+  # Rounding to the precision can end the coefficient in zeros, as 10^35 - 1
+  # rounds to 10^33 at exponent 2, and a subnormal value can round to zero.
+  defp strip_rounded(%Decimal{coef: coef, exp: exp} = num)
+       when is_integer(coef) and Kernel.rem(coef, 10) == 0 do
+    {coef, exp} = strip_trailing_zeros(coef, exp)
+    %{num | coef: coef, exp: exp}
+  end
+
+  defp strip_rounded(num), do: num
 
   @doc """
   Rounds the given number to specified decimal places with the given strategy

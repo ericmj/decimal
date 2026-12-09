@@ -1096,6 +1096,22 @@ defmodule DecimalTest do
     assert Decimal.normalize(%Decimal{sign: 1, coef: 0, exp: 5}) == d(1, 0, 0)
   end
 
+  test "normalize/1 strips trailing zeros left by rounding to the precision" do
+    assert Decimal.normalize(Decimal.new(Integer.pow(10, 35) - 1)) == d(1, 1, 35)
+
+    assert Decimal.normalize(Decimal.new(-123_456_789_012_345_678_901_234_567_890_123_995)) ==
+             d(-1, 123_456_789_012_345_678_901_234_567_890_124, 3)
+
+    Context.with(%Context{precision: 2}, fn ->
+      assert Decimal.normalize(~d"5.96") == d(1, 6, 0)
+      assert Decimal.normalize(~d"5.960") == d(1, 6, 0)
+    end)
+
+    Context.with(%Context{precision: 2, rounding: :down}, fn ->
+      assert Decimal.normalize(%Decimal{sign: -1, coef: 1, exp: -6200}) == d(-1, 0, 0)
+    end)
+  end
+
   test "normalize/1 strips many trailing zeros without expansion" do
     coef = :erlang.binary_to_integer("123" <> String.duplicate("0", 5_000))
     assert Decimal.normalize(%Decimal{sign: 1, coef: coef, exp: 0}) == d(1, 123, 5_000)
