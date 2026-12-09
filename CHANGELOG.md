@@ -73,6 +73,11 @@
   `:invalid_operation` isn't trapped (e.g. `Decimal.sqrt(-4)` returned `-4`).
   It now returns NaN, as every other invalid operation does.
 
+* Fix `Decimal.sqrt/1` signalling `:invalid_operation` for a NaN operand, which
+  raised `Decimal.Error` with the default traps (e.g. `Decimal.sqrt("NaN")`).
+  It now returns the NaN without a signal, as `Decimal.add/2`, `Decimal.mult/2`,
+  `Decimal.div/2` and `Decimal.round/3` do.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
