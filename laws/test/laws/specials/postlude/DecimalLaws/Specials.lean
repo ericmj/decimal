@@ -23,7 +23,9 @@ order of the helpers' map literals.
 `mult/2` raises on a zero coefficient times an infinity before it reaches the
 clauses that multiply by an infinity, so `infinity_mult` takes a nonzero
 coefficient `k + 1`. The dispatched functions take one level of call depth to
-match their clauses, so the laws are proven at every depth from 1.
+match their clauses, so the laws are proven at every depth from 1. `sub/2` takes
+one more level to call `add/2`, with the sign of a finite subtrahend flipped and
+a NaN subtrahend as is, so `nan_sub` is proven at every depth from 2.
 
 `negate/1` and `abs/1` pass an infinity to `context/1`, which reads the context
 from the process dictionary and returns the infinity unchanged without
@@ -207,6 +209,41 @@ theorem nan_add (s x : Term) (requires : «nan_add:requires/2» s x = .ok Term.t
   refine from_depth_one fun n => ?_
   obtain ⟨m, hm⟩ : ∃ m, «nan/1» s = .ok m := ⟨_, rfl⟩
   sp_close «nan_add:ensures/2» [hm, add_nan_l n s t c e m hm, add_nan_r n s t c e m hm]
+
+theorem sub_nan_l (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
+    (hm : «nan/1» s = .ok m) :
+    «sub/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 2)) m (dec t c e) = .ok m := by
+  have ha := add_nan_l n s (-t) c e m hm
+  have hu : Erlang.maps.«update/3» (.atom "sign") (.integer (-t)) (dec t c e) = .ok (dec (-t) c e) := by
+    simp [Erlang.maps.«update/3», Term.mapPut, dec]
+  simp only [«nan/1», pure, Except.pure, Except.ok.injEq] at hm
+  subst hm
+  rw [ofTable_succ, «sub/2».eq_def]
+  dsimp only [Dispatcher.step]
+  sp_maps [Erlang.erlang.«-/1_integer», Result.ofExcept_ok, rok_bind, is_map_dec, Result.guard_eq,
+    Result.tryWith_ok, hu, Term.true]
+  exact ha
+
+theorem sub_nan_r (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
+    (hm : «nan/1» s = .ok m) :
+    «sub/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 2)) (dec t c e) m = .ok m := by
+  have ha := add_nan_r n s t c e m hm
+  simp only [«nan/1», pure, Except.pure, Except.ok.injEq] at hm
+  subst hm
+  rw [ofTable_succ, «sub/2».eq_def]
+  dsimp only [Dispatcher.step]
+  sp_maps
+  exact ha
+
+theorem nan_sub (s x : Term) (requires : «nan_sub:requires/2» s x = .ok Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «nan_sub:ensures/2» Erlang.program.fun_table depth s x) =
+        Lynx.Outcome.ok Term.true := by
+  obtain ⟨-, t, c, e, -, rfl⟩ := specials_spec requires
+  refine ⟨2, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 2 := ⟨depth - 2, by omega⟩
+  obtain ⟨m, hm⟩ : ∃ m, «nan/1» s = .ok m := ⟨_, rfl⟩
+  sp_close «nan_sub:ensures/2» [hm, sub_nan_l n s t c e m hm, sub_nan_r n s t c e m hm]
 
 theorem nan_mult (s x : Term) (requires : «nan_mult:requires/2» s x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
