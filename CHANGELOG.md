@@ -64,6 +64,11 @@
   normalizing that again returned `1E+35`). The rounded result is now
   stripped too, and one that rounds to zero gets exponent 0.
 
+* Fix `Decimal.sub/2` flipping the sign of a NaN second operand (e.g.
+  `Decimal.sub(5, "NaN")` returned `-NaN` and `Decimal.sub(5, "-NaN")`
+  returned `NaN`). A NaN operand is now returned with its own sign, as
+  `Decimal.add/2` does.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

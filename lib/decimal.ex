@@ -429,7 +429,8 @@ defmodule Decimal do
 
   @doc """
   Subtracts second number from the first. Equivalent to `Decimal.add/2` when the
-  second number's sign is negated.
+  second number's sign is negated, except that a NaN is returned with its own
+  sign.
 
   ## Exceptional conditions
 
@@ -446,6 +447,8 @@ defmodule Decimal do
 
   """
   @spec sub(decimal, decimal) :: t
+  def sub(%Decimal{} = num1, %Decimal{coef: :NaN} = num2), do: add(num1, num2)
+
   def sub(%Decimal{} = num1, %Decimal{sign: sign} = num2) do
     add(num1, %{num2 | sign: -sign})
   end
