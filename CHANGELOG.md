@@ -69,6 +69,10 @@
   returned `NaN`). A NaN operand is now returned with its own sign, as
   `Decimal.add/2` does.
 
+* Fix `Decimal.sqrt/1` returning a negative operand as its result when
+  `:invalid_operation` isn't trapped (e.g. `Decimal.sqrt(-4)` returned `-4`).
+  It now returns NaN, as every other invalid operation does.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
