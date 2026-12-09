@@ -81,6 +81,11 @@
 * Fix `Decimal.to_float/1` returning `0.0` for a negative zero (e.g.
   `Decimal.to_float(Decimal.from_float(-0.0))`). It now returns `-0.0`.
 
+* Fix `Decimal.div_int/2` and `Decimal.div_rem/2` giving a zero quotient the
+  exponent of the dividend minus that of the divisor (e.g.
+  `Decimal.div_int("1.00", 3)` returned `0E-2`, printed as `0.00`). A zero
+  quotient now has exponent 0, as every other quotient does.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

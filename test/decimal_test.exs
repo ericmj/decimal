@@ -830,19 +830,19 @@ defmodule DecimalTest do
     assert Decimal.rem(~d"-5.00", ~d"inf") == d(-1, 500, -2)
     assert Decimal.rem(~d"-0.00", ~d"-inf") == d(-1, 0, -2)
     assert Decimal.div_rem(~d"5", ~d"inf") == {d(1, 0, 0), d(1, 5, 0)}
-    assert Decimal.div_rem(~d"5.00", ~d"-inf") == {d(-1, 0, -2), d(1, 500, -2)}
+    assert Decimal.div_rem(~d"5.00", ~d"-inf") == {d(-1, 0, 0), d(1, 500, -2)}
     assert Decimal.div_rem(~d"-0", ~d"inf") == {d(-1, 0, 0), d(-1, 0, 0)}
     assert Context.get().flags == []
   end
 
   test "div_int/2, rem/2 and div_rem/2 with a dividend smaller than the divisor" do
-    assert Decimal.div_int(~d"0.001", ~d"7") == d(1, 0, -3)
-    assert Decimal.div_int(~d"-6.99", ~d"7") == d(-1, 0, -2)
+    assert Decimal.div_int(~d"0.001", ~d"7") == d(1, 0, 0)
+    assert Decimal.div_int(~d"-6.99", ~d"7") == d(-1, 0, 0)
     assert Decimal.div_int(~d"7.00", ~d"7") == d(1, 1, 0)
     assert Decimal.rem(~d"-6.99", ~d"7") == d(-1, 699, -2)
     assert Decimal.rem(~d"7.00", ~d"7") == d(1, 0, -2)
     assert Decimal.rem(~d"-0.00", ~d"7") == d(-1, 0, -2)
-    assert Decimal.div_rem(~d"-6.99", ~d"-7") == {d(1, 0, -2), d(-1, 699, -2)}
+    assert Decimal.div_rem(~d"-6.99", ~d"-7") == {d(1, 0, 0), d(-1, 699, -2)}
     assert Decimal.div_rem(~d"7.00", ~d"-7") == {d(-1, 1, 0), d(1, 0, -2)}
     assert Decimal.div_rem(~d"0", ~d"-7") == {d(-1, 0, 0), d(1, 0, 0)}
     assert Context.get().flags == []
@@ -920,8 +920,8 @@ defmodule DecimalTest do
 
   test "integer division decides zero and too large quotients at the exponent gap" do
     Context.with(%Context{precision: 3, traps: []}, fn ->
-      assert Decimal.div_int(d(1, 5, 1), d(1, 600, 0)) == d(1, 0, 1)
-      assert Decimal.div_int(d(1, 5, 2), d(1, 600, 0)) == d(1, 0, 2)
+      assert Decimal.div_int(d(1, 5, 1), d(1, 600, 0)) == d(1, 0, 0)
+      assert Decimal.div_int(d(1, 5, 2), d(1, 600, 0)) == d(1, 0, 0)
       assert Decimal.div_int(d(1, 7, 2), d(1, 600, 0)) == d(1, 1, 0)
       assert Decimal.rem(d(-1, 5, 2), d(1, 600, 0)) == d(-1, 5, 2)
       assert Decimal.div_int(d(1, 99, 1), d(1, 1, 0)) == d(1, 990, 0)

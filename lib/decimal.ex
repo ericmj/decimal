@@ -1038,9 +1038,7 @@ defmodule Decimal do
 
   def div_int(%Decimal{sign: sign1, exp: exp1}, %Decimal{sign: sign2, coef: :inf, exp: exp2}) do
     sign = if sign1 == sign2, do: 1, else: -1
-    # TODO: Subnormal
-    # exponent?
-    context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2})
+    context(%Decimal{sign: sign, coef: 0, exp: 0})
   end
 
   def div_int(%Decimal{coef: 0}, %Decimal{coef: 0}),
@@ -1062,7 +1060,7 @@ defmodule Decimal do
         result
 
       :zero ->
-        context(%Decimal{sign: div_sign, coef: 0, exp: exp1 - exp2}, [], false, ctx)
+        context(%Decimal{sign: div_sign, coef: 0, exp: 0}, [], false, ctx)
 
       {:error, error, reason, num} ->
         error(error, reason, num, ctx)
@@ -1171,9 +1169,7 @@ defmodule Decimal do
     %Decimal{sign: sign2, exp: exp2} = num2
 
     sign = if sign1 == sign2, do: 1, else: -1
-    # TODO: Subnormal
-    # exponent?
-    {context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2}), context(num1)}
+    {context(%Decimal{sign: sign, coef: 0, exp: 0}), context(num1)}
   end
 
   def div_rem(%Decimal{coef: 0}, %Decimal{coef: 0}) do
@@ -1199,7 +1195,7 @@ defmodule Decimal do
         {result, exact_rem(num1, num2, result, ctx)}
 
       :zero ->
-        {context(%Decimal{sign: div_sign, coef: 0, exp: exp1 - exp2}, [], false, ctx),
+        {context(%Decimal{sign: div_sign, coef: 0, exp: 0}, [], false, ctx),
          context(num1, [], false, ctx)}
 
       {:error, error, reason, num} ->
