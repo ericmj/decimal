@@ -78,6 +78,9 @@
   It now returns the NaN without a signal, as `Decimal.add/2`, `Decimal.mult/2`,
   `Decimal.div/2` and `Decimal.round/3` do.
 
+* Fix `Decimal.to_float/1` returning `0.0` for a negative zero (e.g.
+  `Decimal.to_float(Decimal.from_float(-0.0))`). It now returns `-0.0`.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

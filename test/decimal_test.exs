@@ -1407,8 +1407,8 @@ defmodule DecimalTest do
   test "to_float/1" do
     Context.with(%Context{precision: 36, rounding: :floor}, fn ->
       assert Decimal.to_float(~d"0") === 0.0
-      assert Decimal.to_float(~d"-0") === 0.0
-      assert Decimal.to_float(~d"-0.0") === 0.0
+      assert Decimal.to_float(~d"-0") === -0.0
+      assert Decimal.to_float(~d"-0.0") === -0.0
       assert Decimal.to_float(~d"3.00") === 3.00
       assert Decimal.to_float(~d"-53.000") === -53.000
       assert Decimal.to_float(~d"53000") === 53000.0
@@ -1716,7 +1716,7 @@ defmodule DecimalTest do
 
         assert ~d"0" |> Decimal.round(1_000_000_000) |> Decimal.to_float() === 0.0
         assert Decimal.to_float(d(1, 0, huge)) === 0.0
-        assert Decimal.to_float(d(-1, 0, -huge)) === 0.0
+        assert Decimal.to_float(d(-1, 0, -huge)) === -0.0
       end)
     end)
   end

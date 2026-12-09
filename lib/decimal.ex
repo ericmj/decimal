@@ -2341,7 +2341,8 @@ defmodule Decimal do
   # A zero converts to 0.0 whatever its exponent, without the `ratio/2` power
   # of ten, since `new/3`, or `round/3` under a context without exponent
   # limits, can make that exponent arbitrarily large.
-  def to_float(%Decimal{coef: 0}), do: 0.0
+  def to_float(%Decimal{sign: 1, coef: 0}), do: 0.0
+  def to_float(%Decimal{sign: -1, coef: 0}), do: -0.0
 
   # A coefficient of at most 2^53 and a power of ten of at most 10^22 are both
   # exact doubles, so a single IEEE multiplication or division rounds the exact
