@@ -467,6 +467,13 @@ defmodule DecimalTest do
     end
   end
 
+  test "Decimal.Error.exception/1 builds the error from its fields" do
+    assert Decimal.Error.exception(signal: :invalid_operation, reason: "operation on NaN") ==
+             %Error{signal: :invalid_operation, reason: "operation on NaN"}
+
+    assert_raise KeyError, fn -> Decimal.Error.exception(precision: 1) end
+  end
+
   test "compare/2 raises for NaN even when the signal is not trapped" do
     for {num1, num2} <- [
           {~d"nan", ~d"1"},
