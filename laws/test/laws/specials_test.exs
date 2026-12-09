@@ -29,6 +29,14 @@ defmodule Decimal.SpecialsLawsTest do
       exact DecimalLaws.nan_add s x requires
       """
 
+    law nan_sub(s, x),
+      requires: s in [1, -1] and finite?(x),
+      ensures:
+        Decimal.sub(nan(s), decimal(x)) == nan(s) and Decimal.sub(decimal(x), nan(s)) == nan(s),
+      proof: ~LEAN"""
+      exact DecimalLaws.nan_sub s x requires
+      """
+
     law nan_mult(s, x),
       requires: s in [1, -1] and finite?(x),
       ensures:
