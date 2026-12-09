@@ -3248,7 +3248,7 @@ defmodule Decimal do
 
   defp parse_unsign(<<first, remainder::size(7)-binary, rest::binary>> = bin, _limits)
        when first in [?i, ?I] do
-    case String.downcase(remainder) do
+    case String.downcase(remainder, :ascii) do
       "nfinity" -> {%Decimal{coef: :inf}, rest}
       "nf" <> _ -> {%Decimal{coef: :inf}, binary_part(bin, 3, byte_size(bin) - 3)}
       _ -> :error
@@ -3257,7 +3257,7 @@ defmodule Decimal do
 
   defp parse_unsign(<<first, remainder::size(2)-binary, rest::binary>>, _limits)
        when first in [?i, ?I] do
-    if String.downcase(remainder) == "nf" do
+    if String.downcase(remainder, :ascii) == "nf" do
       {%Decimal{coef: :inf}, rest}
     else
       :error
@@ -3266,7 +3266,7 @@ defmodule Decimal do
 
   defp parse_unsign(<<first, remainder::size(2)-binary, rest::binary>>, _limits)
        when first in [?n, ?N] do
-    if String.downcase(remainder) == "an" do
+    if String.downcase(remainder, :ascii) == "an" do
       {%Decimal{coef: :NaN}, rest}
     else
       :error
