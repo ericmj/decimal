@@ -40,7 +40,7 @@ theorem dec_keys_coef_signP (s c e : Int) :
       [.atom "Elixir.Decimal", .integer c, .integer s] := id rfl
 
 theorem add_reach (D D' : Dispatcher) (hD : D.inner = some D') {E : List (Term × Term)} {P : Nat} {m : Mode}
-    {F : Term} (h : CtxOk E P m F) (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int) (v : Term)
+    (h : AddCtx E P m) (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int) (v : Term)
     (env : Environment) (henv : ctxVal env = .map E) (Q : Environment → Prop)
     (hv : ∃ env', Reach env («context/4» D' (dec (addMP P m s1 c1 e1 s2 c2 e2).1
       (addMP P m s1 c1 e1 s2 c2 e2).2.1 (addMP P m s1 c1 e1 s2 c2 e2).2.2.1) .nil

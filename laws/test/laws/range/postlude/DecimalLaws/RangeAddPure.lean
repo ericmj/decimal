@@ -21,6 +21,11 @@ exponent with a sticky bit for the digits it drops, and the operands
 namespace DecimalLaws
 open Elixir.Decimal
 
+/-- The entries of a context `add/2` reads: precision `P` and rounding mode `m`. -/
+structure AddCtx (E : List (Term × Term)) (P : Nat) (m : Mode) : Prop where
+  prec : Term.getMapKeys [.atom "precision"] (.map E) = [.integer P]
+  round : Term.getMapKeys [.atom "rounding"] (.map E) = [.atom m.name]
+
 /-- The sign `add_sign/4` gives a sum under rounding mode `m`. -/
 def addSignP (m : Mode) (s1 s2 x : Int) : Int :=
   if 0 < x then 1 else if x < 0 then -1 else if s1 = -1 ∧ s2 = -1 then -1
@@ -36,11 +41,11 @@ theorem addSignP_nonzero (m : Mode) (s1 s2 x : Int) (h : x ≠ 0) : addSignP m s
 theorem mode_name_floor (m : Mode) : (m.name = "floor") = (m = .floor) := by
   cases m <;> simp [Mode.name]
 
-theorem add_sign_any {E : List (Term × Term)} {P : Nat} {m : Mode} {F : Term} (h : CtxOk E P m F)
+theorem add_sign_any {E : List (Term × Term)} {P : Nat} {m : Mode} (h : AddCtx E P m)
     (s1 s2 x : Int) :
     «add_sign/4» (.integer s1) (.integer s2) (.integer x) (.map E) = .ok (.integer (addSignP m s1 s2 x)) := by
   rw [«add_sign/4»]
-  simp only [cmp_gt, cmp_lt, cmp_eq, cmp_ne, Lynx.Except.ok_bind, andAlso_bool, ck_round h,
+  simp only [cmp_gt, cmp_lt, cmp_eq, cmp_ne, Lynx.Except.ok_bind, andAlso_bool, h.round,
     Lynx.Except.pure_eq_ok, eq_atoms, mode_name_floor]
   unfold addSignP
   by_cases h1 : 0 < x
@@ -150,12 +155,12 @@ theorem add_align_okP (c1 : Nat) (e1 : Int) (c2 : Nat) (e2 : Int) (ne : e1 ≠ e
 
 def adjP (c : Nat) (e : Int) : Int := e + ndig c - 1
 
-theorem add_bounded_q_any {E : List (Term × Term)} {P : Nat} {m : Mode} {F : Term} (h : CtxOk E P m F)
+theorem add_bounded_q_any {E : List (Term × Term)} {P : Nat} {m : Mode} (h : AddCtx E P m)
     (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int) :
     «add_bounded?/3» (dec s1 c1 e1) (dec s2 c2 e2) (.map E) =
       .ok (boolT (decide ((P : Int) + 2 < (adjP c1 e1 - adjP c2 e2).natAbs))) := by
   simp only [«add_bounded?/3», dec_keys_struct, dec_keys3, coef_length_nat, Lynx.Except.ok_bind,
-    Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers», ck_prec h, Lynx.Except.pure_eq_ok,
+    Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers», h.prec, Lynx.Except.pure_eq_ok,
     cmp_gt]
   simp only [Erlang.erlang.«abs/1», adjP, Lynx.Except.ok_bind, cmp_gt]
   congr 3
@@ -195,8 +200,8 @@ theorem dec_keys_sign1P (s c e : Int) : Term.getMapKeys [.atom "sign"] (dec s c 
 theorem scaleP_high (c : Nat) (e base : Int) (h : base ≤ e) : (scaleP c e base).2 = false := by
   simp [scaleP, h]
 
-theorem add_bounded_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode} {F : Term}
-    (h : CtxOk E P m F) (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int)
+theorem add_bounded_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode}
+    (h : AddCtx E P m) (s1 : Int) (c1 : Nat) (e1 s2 : Int) (c2 : Nat) (e2 : Int)
     (h1 : c1 ≠ 0) (h2 : c2 ≠ 0) :
     «add_bounded/3» D (dec s1 c1 e1) (dec s2 c2 e2) (.map E) =
       (let r := if adjP c2 e2 ≤ adjP c1 e1 then boundedP P m s1 c1 e1 s2 c2 e2 s1 s2
@@ -207,7 +212,7 @@ theorem add_bounded_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m 
   have hm2 : ∀ x, (scaleP c2 e2 (min e2 x)).2 = false := fun x => scaleP_high _ _ _ (Int.min_le_left _ _)
   by_cases o : adjP c2 e2 ≤ adjP c1 e1
   all_goals
-    simp only [o, ite_true, ite_false, Result.ofExcept_ok, rok_bind, ck_prec h, Result.pure_eq_ok,
+    simp only [o, ite_true, ite_false, Result.ofExcept_ok, rok_bind, h.prec, Result.pure_eq_ok,
       Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers», Erlang.erlang.«*/2_integers», dec_keys_exp,
       dec_keys3, dec_keys_coef1P, dec_keys_sign1P, coef_length_nat, min_int, scale_okP c1 h1, scale_okP c2 h2,
       hm1, hm2, boolT_false, add_sticky_okP, add_sign_any h, Erlang.erlang.«abs/1»]
@@ -220,8 +225,8 @@ def zeroP (P : Nat) (ze s : Int) (c : Nat) (e : Int) : Int × Nat × Int :=
     (s, (scaleP c e (min e (adjP c e - (P + 2) + 1))).1, min e (adjP c e - (P + 2) + 1))
   else (s, c * 10 ^ (e - ze).toNat, ze)
 
-theorem add_zero_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode} {F : Term}
-    (h : CtxOk E P m F) (zs ze s : Int) (c : Nat) (e : Int) (hc : c ≠ 0) :
+theorem add_zero_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode}
+    (h : AddCtx E P m) (zs ze s : Int) (c : Nat) (e : Int) (hc : c ≠ 0) :
     «add_zero/3» D (dec zs 0 ze) (dec s c e) (.map E) =
       (let r := zeroP P ze s c e
        «context/4» D (dec r.1 r.2.1 r.2.2) .nil (boolT false) (.map E)) := by
@@ -231,10 +236,10 @@ theorem add_zero_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : M
   by_cases z1 : e ≤ ze
   · simp [z1]
   · simp only [z1, decide_false, boolT_false, ite_false, Erlang.erlang.«-/2_integers», Result.ofExcept_ok,
-      rok_bind, ck_prec h, Result.pure_eq_ok, Erlang.erlang.«+/2_integers», cmp_gt]
+      rok_bind, h.prec, Result.pure_eq_ok, Erlang.erlang.«+/2_integers», cmp_gt]
     by_cases z2 : (P : Int) + 2 < e - ze
     · simp only [z2, decide_true, boolT_true, ite_true]
-      simp only [«add_bounded_zero/2», dec_keys_struct, ck_prec h, Result.pure_eq_ok, rok_bind,
+      simp only [«add_bounded_zero/2», dec_keys_struct, h.prec, Result.pure_eq_ok, rok_bind,
         Result.ofExcept_ok, Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers», dec_keys_exp,
         dec_keys3, coef_length_nat, min_int, dec_keys_coef1P, scale_okP c hc, hm, boolT_false, dec_keys_sign1P]
       simp only [adjP, dec]
@@ -245,8 +250,8 @@ theorem add_zero_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : M
       push_cast
       rfl
 
-theorem add_coefs_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode} {F : Term}
-    (h : CtxOk E P m F) (s1 c1 s2 c2 e : Int) :
+theorem add_coefs_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode}
+    (h : AddCtx E P m) (s1 c1 s2 c2 e : Int) :
     «add_coefs/6» D (.integer s1) (.integer c1) (.integer s2) (.integer c2) (.integer e) (.map E) =
       «context/4» D (dec (addSignP m s1 s2 (s1 * c1 + s2 * c2)) (s1 * c1 + s2 * c2).natAbs e) .nil
         (boolT false) (.map E) := by

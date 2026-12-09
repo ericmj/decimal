@@ -44,14 +44,15 @@ theorem merge_eq (PS ES : List String) (hPS : PS = [] ∨ PS = ["rounded"] ∨ P
         ← atoms_cons, put_uniq_atoms]
     all_goals (intro _ h; cases h)
 
-theorem handle_any (D : Dispatcher) {E : List (Term × Term)} (h : CtxOk E 34 .half_up (atoms []))
+theorem handle_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode} {emax emin : Int}
+    {TL : List String} (h : CtxR E P m emax emin TL (atoms [])) (hP : 1 ≤ P) (hle : emin ≤ emax)
     (M : List String) (hM : okSigs M) (R : Term) (env : Environment) (henv : ctxVal env = .map E) :
     ∃ env' E', Reach env («handle_error/4» D (atoms M) (.atom "nil") R (.map E)) (.tuple #[.atom "ok", R]) env' ∧
-      ctxVal env' = .map E' ∧ CtxOk E' 34 .half_up (atoms (recF M [])) := by
+      ctxVal env' = .map E' ∧ CtxR E' P m emax emin TL (atoms (recF M [])) := by
   cases M with
   | nil => exact ⟨env, E, Reach.ok _ _, henv, h⟩
   | cons a L =>
-    exact ⟨_, _, handle_error_flags D h (by omega) a L hM R env, ctxVal_put_ok env _, h.put _⟩
+    exact ⟨_, _, handle_error_r D h hP hle a L hM R env, ctxVal_put_ok env _, h.put _⟩
 
 /-- The order `lists:sort/1` puts the signals in. -/
 def flagOrder : List String := ["clamped", "inexact", "overflow", "rounded", "subnormal", "underflow"]

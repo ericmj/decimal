@@ -11,13 +11,17 @@ open Lynx
 set_option linter.unusedSimpArgs false
 
 /-!
-`context/4` under the default context without flags returns `fitV` of the
-exact decimal an operand stands for, and leaves the flags that sorted are
-`fitF` of it (`ctx4_fit`). The rounded adjusted exponent is the exact one or
-one more (`rndCtx_fit`), so `exponent_limits/5` sends a result to
-`subnormal/3` exactly when the exact adjusted exponent is below emin, and the
-digits the operand stands for below its coefficient are among those rounding
-at etiny drops, which only reads whether they are nonzero (`rq_tail`).
+`context/4` under a context with any precision `P`, rounding mode `m` and
+exponent limits, without flags, returns `fitVA` of the exact decimal an operand
+stands for and leaves the flags that sorted are `fitFA` of it (`ctx4_fit`). A
+zero has its exponent held between etiny and emax, a value that fits is
+returned as is, and any other value is rounded to `P` digits and then
+overflows, goes through `subnormal/3`, or is kept, as `exponent_limits/5`
+decides from the rounded adjusted exponent, which is the exact one or one more
+(`rndCtx_fit`). So `exponent_limits/5` sends a result to `subnormal/3` exactly
+when the exact adjusted exponent is below emin, and the digits the operand
+stands for below its coefficient are among those rounding at etiny drops
+(`qS_tail`).
 -/
 
 namespace DecimalLaws
@@ -49,34 +53,34 @@ theorem mod_tail_ne (c k t d : Nat) (ht : t < 10 ^ k) :
 
 /-- The value `context/4` rounds an operand to is the rounded exact decimal, and
 its adjusted exponent is the exact one or one more. -/
-theorem rndCtx_fit (s : Int) (c : Nat) (e : Int) (k t : Nat) (c0 : c ≠ 0) (ht : t < 10 ^ k)
-    (hbig : (k ≠ 0 ∨ t ≠ 0) → 34 < ndig c) :
-    rndCtx 34 .half_up s c e (decide (t ≠ 0)) = rndF s (c * 10 ^ k + t) (e - k) ∧
-      (rndCtx 34 .half_up s c e (decide (t ≠ 0))).1 = s ∧
-      (rndCtx 34 .half_up s c e (decide (t ≠ 0))).2.1 ≠ 0 ∧
-      ndig (rndCtx 34 .half_up s c e (decide (t ≠ 0))).2.1 = dgC c ∧
-      e + ndig c - 1 ≤ (rndCtx 34 .half_up s c e (decide (t ≠ 0))).2.2 + (dgC c : Int) - 1 ∧
-      (rndCtx 34 .half_up s c e (decide (t ≠ 0))).2.2 + (dgC c : Int) - 1 ≤ e + ndig c := by
-  by_cases big : 34 < ndig c
-  · have r : rndCtx 34 .half_up s c e (decide (t ≠ 0)) = rndC 34 .half_up s c e (decide (t ≠ 0)) := by
+theorem rndCtx_fit (P : Nat) (m : Mode) (s : Int) (c : Nat) (e : Int) (k t : Nat) (hP : 1 ≤ P) (c0 : c ≠ 0)
+    (ht : t < 10 ^ k) (hbig : (k ≠ 0 ∨ t ≠ 0) → P < ndig c) :
+    rndCtx P m s c e (decide (t ≠ 0)) = rndL P m s (c * 10 ^ k + t) (e - k) ∧
+      (rndCtx P m s c e (decide (t ≠ 0))).1 = s ∧
+      (rndCtx P m s c e (decide (t ≠ 0))).2.1 ≠ 0 ∧
+      ndig (rndCtx P m s c e (decide (t ≠ 0))).2.1 = dgC P c ∧
+      e + ndig c - 1 ≤ (rndCtx P m s c e (decide (t ≠ 0))).2.2 + (dgC P c : Int) - 1 ∧
+      (rndCtx P m s c e (decide (t ≠ 0))).2.2 + (dgC P c : Int) - 1 ≤ e + ndig c := by
+  by_cases big : P < ndig c
+  · have r : rndCtx P m s c e (decide (t ≠ 0)) = rndC P m s c e (decide (t ≠ 0)) := by
       simp [rndCtx, big]
-    have dg : dgC c = 34 := by simp [dgC, big]
+    have dg : dgC P c = P := by simp [dgC, big]
     rw [r, dg]
-    obtain ⟨hs, hc0, hn, he⟩ := rndC_digits 34 .half_up s c e (decide (t ≠ 0)) (by omega) big
-    refine ⟨rndC_tail 34 .half_up s c e k t (by omega) big ht, hs, hc0, hn, ?_, ?_⟩ <;>
+    obtain ⟨hs, hc0, hn, he⟩ := rndC_digits P m s c e (decide (t ≠ 0)) hP big
+    refine ⟨rndC_tail P m s c e k t hP big ht, hs, hc0, hn, ?_, ?_⟩ <;>
       rcases he with he | ⟨-, -, he⟩ <;> rw [he] <;> omega
   · have k0 : k = 0 := Classical.byContradiction fun hk => big (hbig (Or.inl hk))
     have t0 : t = 0 := Classical.byContradiction fun hk => big (hbig (Or.inr hk))
     subst k0 t0
-    have r : rndCtx 34 .half_up s c e (decide ((0 : Nat) ≠ 0)) = (s, c, e) := by simp [rndCtx, big]
-    have dg : dgC c = ndig c := by simp [dgC, big]
+    have r : rndCtx P m s c e (decide ((0 : Nat) ≠ 0)) = (s, c, e) := by simp [rndCtx, big]
+    have dg : dgC P c = ndig c := by simp [dgC, big]
     rw [r, dg]
     refine ⟨?_, rfl, c0, rfl, by simp, by simp; omega⟩
     simp only [Nat.pow_zero, Nat.mul_one, Nat.add_zero, Int.natCast_zero, Int.sub_zero]
-    unfold rndF rndL
+    unfold rndL
     rw [ite_f big]
 
-/-- The flags of a subnormal result: the signals of the rounding to 34 digits,
+/-- The flags of a subnormal result: the signals of the rounding to the precision,
 if any, are among those of the rounding at etiny. -/
 theorem canon_sub (PS : List String) (q : Nat) (lost : Bool) (d : Nat)
     (hPS : PS = [] ∨ (0 < d ∧ (PS = ["rounded"] ∨ (PS = ["inexact", "rounded"] ∧ lost = true)))) :
@@ -120,13 +124,14 @@ theorem okSigs_sub (q : Nat) (lost : Bool) (d : Nat) : okSigs (subSig q lost d) 
     · simp [okSigs, okSig]
     · split <;> simp [okSigs, okSig]
 
-theorem ctx4_fit (D : Dispatcher) {E : List (Term × Term)} (h : CtxOk E 34 .half_up (atoms []))
-    (r : Int × Nat × Int × Bool) (s : Int) (X : Nat) (eX : Int) (hr : Stands r s X eX)
+theorem ctx4_fit (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode} {emax emin : Int}
+    {TL : List String} (h : CtxR E P m emax emin TL (atoms [])) (hP : 1 ≤ P) (hle : emin ≤ emax)
+    (r : Int × Nat × Int × Bool) (s : Int) (X : Nat) (eX : Int) (hr : Stands P r s X eX)
     (env : Environment) (henv : ctxVal env = .map E) :
     ∃ env' E' G, Reach env («context/4» D (dec r.1 r.2.1 r.2.2.1) .nil (boolT r.2.2.2) (.map E))
-        (fitV s X eX) env' ∧
-      ctxVal env' = .map E' ∧ CtxOk E' 34 .half_up (atoms G) ∧
-      Erlang.lists.«sort/1» (atoms G) = .ok (atoms (fitF s X eX)) := by
+        (fitVA P m emax emin s X eX) env' ∧
+      ctxVal env' = .map E' ∧ CtxR E' P m emax emin TL (atoms G) ∧
+      Erlang.lists.«sort/1» (atoms G) = .ok (atoms (fitFA P m emax emin s X eX)) := by
   rcases r with ⟨s', c, e, b⟩
   obtain ⟨hs', k, t, ht, hX, he, hb, hbig⟩ := hr
   simp only at hs' hX he hb hbig ⊢
@@ -134,25 +139,27 @@ theorem ctx4_fit (D : Dispatcher) {E : List (Term × Term)} (h : CtxOk E 34 .hal
   by_cases c0 : c = 0
   · -- A zero is held between etiny and emax.
     subst c0
-    have k0 : k = 0 := Classical.byContradiction fun hk => by have := hbig (Or.inl hk); rw [ndig_zero] at this; omega
-    have t0 : t = 0 := Classical.byContradiction fun hk => by have := hbig (Or.inr hk); rw [ndig_zero] at this; omega
+    have k0 : k = 0 := Classical.byContradiction fun hk => by
+      have := hbig (Or.inl hk); rw [ndig_zero] at this; omega
+    have t0 : t = 0 := Classical.byContradiction fun hk => by
+      have := hbig (Or.inr hk); rw [ndig_zero] at this; omega
     subst k0 t0
     simp only [Nat.pow_zero, Nat.mul_one, Nat.add_zero, Int.natCast_zero, Int.sub_zero, Nat.zero_mul,
       ne_eq, not_true_eq_false, decide_false]
-    have hm := merge_eq [] (clampS e) (Or.inl rfl)
+    have hm := merge_eq [] (clampSR P emax emin e) (Or.inl rfl)
     rw [atoms_nil] at hm
-    have hok : okSigs (mergeL [] (clampS e)) := by
-      unfold clampS; split <;> simp [mergeL, recF, okSigs, okSig]
-    obtain ⟨env', E', hr, he', hE'⟩ := handle_any D h _ hok (dec s' 0 (clampE e)) env henv
+    have hok : okSigs (mergeL [] (clampSR P emax emin e)) := by
+      unfold clampSR; split <;> simp [mergeL, recF, okSigs, okSig]
+    obtain ⟨env', E', hr, he', hE'⟩ := handle_any D h hP hle _ hok (dec s' 0 (clampR P emax emin e)) env henv
     refine ⟨env', E', _, ?_, he', hE', ?_⟩
-    · simp only [«context/4», ck_struct h, «context/5», boolT_false, Int.natCast_zero, dec_keys_coef,
+    · simp only [«context/4», cr_struct h, «context/5», boolT_false, Int.natCast_zero, dec_keys_coef,
         Term.atom.injEq, String.reduceEq, imp_self, reduceCtorEq, false_and, and_false, forall_const,
-        exlim_zero h, ofExcept_ok_bind, hm]
-      have fv : fitV s' 0 e = dec s' 0 (clampE e) := by simp [fitV, clampE]
+        exlim_zero_r h, ofExcept_ok_bind, hm]
+      have fv : fitVA P m emax emin s' 0 e = dec s' 0 (clampR P emax emin e) := by simp [fitVA, clampR]
       rw [fv]
       exact Reach.bind hr (Reach.ok _ _)
-    · unfold clampS fitF
-      by_cases hc : 6144 < e ∨ e < -6176
+    · unfold clampSR fitFA
+      by_cases hc : emax < e ∨ e < emin - P + 1
       · simp only [hc, ite_true]
         simp (config := {decide := true}) only [mergeL, recF, List.reverse_nil, List.not_mem_nil, ite_false]
         sort_eval
@@ -163,106 +170,117 @@ theorem ctx4_fit (D : Dispatcher) {E : List (Term × Term)} (h : CtxOk E 34 .hal
   have nX := ndig_tailA c k t c1 ht
   have X0 : c * 10 ^ k + t ≠ 0 := by
     have := Nat.mul_pos (by omega : 0 < c) (pow10_posA k); omega
-  have hadjX : (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 = e + ndig c - 1 := by rw [nX]; push_cast; omega
-  by_cases fits : decide (t ≠ 0) = false ∧ ndig c ≤ 34 ∧ ¬ 6144 < e + ndig c - 1 ∧ ¬ e + ndig c - 1 < -6143
+  have hadjX : (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 = e + ndig c - 1 := by
+    rw [nX]; push_cast; omega
+  by_cases fits : decide (t ≠ 0) = false ∧ ndig c ≤ P ∧ ¬ emax < e + ndig c - 1 ∧ ¬ e + ndig c - 1 < emin
   · -- A value that fits is returned as is.
     obtain ⟨hb0, hn, hi, hlo⟩ := fits
     have k0 : k = 0 := Classical.byContradiction fun hk => by have := hbig (Or.inl hk); omega
     have t0 : t = 0 := by simpa using hb0
     subst k0 t0
-    simp only [Nat.pow_zero, Nat.mul_one, Nat.add_zero, Int.natCast_zero, Int.sub_zero, ne_eq, not_true_eq_false,
-      decide_false]
+    simp only [Nat.pow_zero, Nat.mul_one, Nat.add_zero, Int.natCast_zero, Int.sub_zero, ne_eq,
+      not_true_eq_false, decide_false]
     have c0' : (c : Int) ≠ 0 := by omega
-    have r : rndF s' c e = (s', c, e) := by unfold rndF rndL; rw [ite_f (by omega)]
-    have no : ¬ overF s' c e := by unfold overF; rw [r]; simp only; omega
-    have fv : fitV s' c e = dec s' c e := by
-      simp only [fitV, c0, ite_false, hlo, no, r, decA]
-    have ff : fitF s' c e = [] := by
-      have hm : c % 10 ^ (ndig c - 34) = 0 := by rw [show ndig c - 34 = 0 by omega]; simp [Nat.mod_one]
-      simp only [fitF, c0, hlo, no, hm, ite_false, show ¬ 34 < ndig c by omega, ne_eq, not_true_eq_false]
+    have r : rndL P m s' c e = (s', c, e) := by unfold rndL; rw [ite_f (by omega)]
+    have no : ¬ emax < adjL P m s' c e := by unfold adjL; rw [r]; simp only; omega
+    have fv : fitVA P m emax emin s' c e = dec s' c e := by
+      simp only [fitVA, c0, ite_false, hlo, no, r, decA]
+    have ff : fitFA P m emax emin s' c e = [] := by
+      have hm : c % 10 ^ (ndig c - P) = 0 := by rw [show ndig c - P = 0 by omega]; simp [Nat.mod_one]
+      simp only [fitFA, c0, hlo, no, hm, ite_false, show ¬ P < ndig c by omega, ne_eq, not_true_eq_false]
     refine ⟨env, E, [], ?_, henv, h, ?_⟩
     · rw [fv]
-      simp only [«context/4», ck_struct h, «context/5», boolT_false, dec_keys_coef,
+      simp only [«context/4», cr_struct h, «context/5», boolT_false, dec_keys_coef,
         Term.atom.injEq, String.reduceEq, imp_self, reduceCtorEq, false_and, and_false, forall_const]
       split
       · rename_i heq; simp at heq; omega
-      · simp only [dec_keys3, ck_struct h, rguard_true, rguard_false, isMember_nil_bool, String.reduceEq,
+      · simp only [dec_keys3, cr_struct h, rguard_true, rguard_false, isMember_nil_bool, String.reduceEq,
           decide_false, decide_true, Bool.false_eq_true, ite_false, ite_true, Result.guard_eq, Result.tryWith_ok,
           coef_length_nat, Result.ofExcept_ok, rok_bind, Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers»,
-          ck_prec h, ck_emax h, ck_emin h, ck_round h, Result.pure_eq_ok, cmp_le, above_emax_int, below_emin_int,
+          cr_prec h, cr_emax h, cr_emin h, cr_round h, Result.pure_eq_ok, cmp_le, above_emax_int, below_emin_int,
           not_bool, rand_bool]
-        have cond : (decide ((ndig c : Int) ≤ ((34 : Nat) : Int)) && !decide (6144 < e + ndig c - 1) &&
-            !decide (e + ndig c - 1 < -6143)) = true := by simp; omega
+        have cond : (decide ((ndig c : Int) ≤ (P : Int)) && !decide (emax < e + ndig c - 1) &&
+            !decide (e + ndig c - 1 < emin)) = true := by simp; omega
         rw [cond]
         exact Reach.ok _ _
     · rw [ff, atoms_nil]
       rw [Erlang.lists.«sort/1»]; rfl
   · -- Any other value is rounded and the exponent limits applied.
-    obtain ⟨hR, hRs, hRc, hRn, hA1, hA2⟩ := rndCtx_fit s' c e k t c0 ht hbig
-    have hb' : decide (t ≠ 0) = true → 34 < ndig c := fun hb => hbig (Or.inr (by simpa using hb))
-    have hx0 := exlim_nz h s' (rndCtx 34 .half_up s' c e (decide (t ≠ 0))).2.1
-      (rndCtx 34 .half_up s' c e (decide (t ≠ 0))).2.2 (dgC c) s' c e (decide (t ≠ 0)) hRc
-    have decR : decA (rndCtx 34 .half_up s' c e (decide (t ≠ 0))) =
-        dec s' (rndCtx 34 .half_up s' c e (decide (t ≠ 0))).2.1 (rndCtx 34 .half_up s' c e (decide (t ≠ 0))).2.2 := by
+    obtain ⟨hR, hRs, hRc, hRn, hA1, hA2⟩ := rndCtx_fit P m s' c e k t hP c0 ht hbig
+    have hb' : decide (t ≠ 0) = true → P < ndig c := fun hb => hbig (Or.inr (by simpa using hb))
+    have hx0 := exlim_nz_r h s' (rndCtx P m s' c e (decide (t ≠ 0))).2.1
+      (rndCtx P m s' c e (decide (t ≠ 0))).2.2 (dgC P c) s' c e (decide (t ≠ 0)) hRc
+    have decR : decA (rndCtx P m s' c e (decide (t ≠ 0))) =
+        dec s' (rndCtx P m s' c e (decide (t ≠ 0))).2.1 (rndCtx P m s' c e (decide (t ≠ 0))).2.2 := by
       simp only [decA, hRs]
     rw [← decR] at hx0
-    generalize hRd : rndCtx 34 .half_up s' c e (decide (t ≠ 0)) = R at hR hRs hRc hRn hA1 hA2 hx0 decR
-    have ovIff : overF s' (c * 10 ^ k + t) (e - k) ↔ 6144 < R.2.2 + (dgC c : Int) - 1 := by
-      unfold overF; rw [← hR, hRn]
-    by_cases ov : 6144 < R.2.2 + (dgC c : Int) - 1
-    · -- Overflow to Infinity.
+    generalize hRd : rndCtx P m s' c e (decide (t ≠ 0)) = R at hR hRs hRc hRn hA1 hA2 hx0 decR
+    have ovIff : emax < adjL P m s' (c * 10 ^ k + t) (e - k) ↔ emax < R.2.2 + (dgC P c : Int) - 1 := by
+      unfold adjL; rw [← hR, hRn]
+    by_cases ov : emax < R.2.2 + (dgC P c : Int) - 1
+    · -- Overflow.
       rw [ite_t ov] at hx0
-      obtain ⟨env', E', hr, he', hE'⟩ := ctx4_round D h s' c e _ c0 hb' fits (infT s')
+      obtain ⟨env', E', hr, he', hE'⟩ := ctx4_round D h hP hle s' c e _ c0 hb' fits (ovV P m emax s')
         ["overflow", "inexact", "rounded"] (by simp [okSigs, okSig]) (by rw [hRd]; exact hx0) env henv
-      have no : ¬ (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 < -6143 := by rw [hadjX]; omega
+      have no : ¬ (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 < emin := by rw [hadjX]; omega
       refine ⟨env', E', _, ?_, he', hE', ?_⟩
-      · have fv : fitV s' (c * 10 ^ k + t) (e - k) = infT s' := by
-          simp only [fitV, X0, no, ovIff.mpr ov, ite_true, ite_false]
+      · have fv : fitVA P m emax emin s' (c * 10 ^ k + t) (e - k) = ovV P m emax s' := by
+          simp only [fitVA, X0, no, ovIff.mpr ov, ite_true, ite_false]
         rw [fv]; exact hr
-      · rw [sort_out _ _ (psC_ok c _) (Or.inr (Or.inl rfl))]
-        have ff : fitF s' (c * 10 ^ k + t) (e - k) = ["inexact", "overflow", "rounded"] := by
-          simp only [fitF, X0, no, ovIff.mpr ov, ite_true, ite_false]
+      · rw [sort_out _ _ (psC_ok P c _) (Or.inr (Or.inl rfl))]
+        have ff : fitFA P m emax emin s' (c * 10 ^ k + t) (e - k) = ["inexact", "overflow", "rounded"] := by
+          simp only [fitFA, X0, no, ovIff.mpr ov, ite_true, ite_false]
         rw [ff]
-        rcases psC_ok c (decide (t ≠ 0)) with h1 | h1 | h1 <;> rw [h1] <;> rfl
+        rcases psC_ok P c (decide (t ≠ 0)) with h1 | h1 | h1 <;> rw [h1] <;> rfl
     · rw [ite_f ov] at hx0
-      by_cases sub : R.2.2 + (dgC c : Int) - 1 < -6143 ∨ (R.2.2 + (dgC c : Int) - 1 = -6143 ∧ e + ndig c - 1 < -6143)
+      by_cases sub : R.2.2 + (dgC P c : Int) - 1 < emin ∨
+          (R.2.2 + (dgC P c : Int) - 1 = emin ∧ e + ndig c - 1 < emin)
       · -- Subnormal rounding at etiny.
-        have hadj : e + (ndig c : Int) - 1 < -6143 := by omega
-        have hbd : decide (t ≠ 0) = true → 1 ≤ tinyDrop e := fun hb => by
-          have := hb' hb; unfold tinyDrop; omega
-        rw [ite_t sub, subnormal_rq h s' c e _ c0 hbd] at hx0
-        obtain ⟨env', E', hr, he', hE'⟩ := ctx4_round D h s' c e _ c0 hb' fits _ _ (okSigs_sub _ _ _) (by rw [hRd]; exact hx0) env henv
-        have yes : (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 < -6143 := by rw [hadjX]; exact hadj
+        have hadj : e + (ndig c : Int) - 1 < emin := by omega
+        have hbd : decide (t ≠ 0) = true → 1 ≤ tdA P emin e := fun hb => by
+          have := hb' hb; unfold tdA; omega
+        rw [ite_t sub, subnormal_r h s' c e _ c0 hbd] at hx0
+        obtain ⟨env', E', hr, he', hE'⟩ := ctx4_round D h hP hle s' c e _ c0 hb' fits _ _ (okSigs_sub _ _ _)
+          (by rw [hRd]; exact hx0) env henv
+        have yes : (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 < emin := by rw [hadjX]; exact hadj
         -- The rounding at etiny of the exact decimal.
-        have tail : rq (c * 10 ^ k + t) (tinyDrop (e - k)) = rq c (tinyDrop e) ∧
-            e - (k : Int) + (tinyDrop (e - k) : Int) = e + tinyDrop e ∧
-            ((c * 10 ^ k + t) % 10 ^ tinyDrop (e - k) ≠ 0 ↔
-              (decide (t ≠ 0) || decide (c % 10 ^ tinyDrop e ≠ 0)) = true) ∧
-            (0 < tinyDrop (e - k) ↔ 0 < tinyDrop e) := by
+        have tail : qL m s' (c * 10 ^ k + t) (tdA P emin (e - k)) = qS m s' c (tdA P emin e) (decide (t ≠ 0)) ∧
+            e - (k : Int) + (tdA P emin (e - k) : Int) = e + tdA P emin e ∧
+            ((c * 10 ^ k + t) % 10 ^ tdA P emin (e - k) ≠ 0 ↔
+              (decide (t ≠ 0) || decide (c % 10 ^ tdA P emin e ≠ 0)) = true) ∧
+            (0 < tdA P emin (e - k) ↔ 0 < tdA P emin e) := by
           by_cases kt : k = 0 ∧ t = 0
           · obtain ⟨rfl, rfl⟩ := kt
-            simp
-          · have big : 34 < ndig c := hbig (by omega)
-            have dk : tinyDrop (e - k) = tinyDrop e + k := by unfold tinyDrop; omega
-            have d1 : 1 ≤ tinyDrop e := by unfold tinyDrop; omega
-            rw [dk, rq_tail c k t _ d1 ht, mod_tail_ne c k t _ ht]
+            simp only [Nat.pow_zero, Nat.mul_one, Nat.add_zero, Int.natCast_zero, Int.sub_zero, ne_eq,
+              not_true_eq_false, decide_false, Bool.false_or, decide_eq_true_eq, and_self, and_true, iff_self]
+            by_cases d0 : tdA P emin e = 0
+            · rw [d0, qL_zero, qS_zero]
+            · have := qS_tail m s' c (tdA P emin e) 0 0 (by omega) (by simp)
+              simp only [Nat.pow_zero, Nat.mul_one, Nat.add_zero, ne_eq, not_true_eq_false,
+                decide_false] at this
+              exact this.symm
+          · have big : P < ndig c := hbig (by omega)
+            have dk : tdA P emin (e - k) = tdA P emin e + k := by unfold tdA; omega
+            have d1 : 1 ≤ tdA P emin e := by unfold tdA; omega
+            rw [dk, ← qS_tail m s' c _ k t d1 ht, mod_tail_ne c k t _ ht]
             refine ⟨rfl, by push_cast; omega, ?_, by omega⟩
             simp only [Bool.or_eq_true, decide_eq_true_eq]
             exact Or.comm
         obtain ⟨t1, t2, t3, t4⟩ := tail
         refine ⟨env', E', _, ?_, he', hE', ?_⟩
-        · have fv : fitV s' (c * 10 ^ k + t) (e - k) = dec s' (rq c (tinyDrop e)) (e + tinyDrop e) := by
-            simp only [fitV, X0, yes, ite_true, ite_false, t1, t2]
+        · have fv : fitVA P m emax emin s' (c * 10 ^ k + t) (e - k) =
+              dec s' (qS m s' c (tdA P emin e) (decide (t ≠ 0))) (e + tdA P emin e) := by
+            simp only [fitVA, X0, yes, ite_true, ite_false, t1, t2]
           rw [fv]; exact hr
-        · rw [sort_out _ _ (psC_ok c _) (limSig_sub _ _ _)]
-          have hPS : psC c (decide (t ≠ 0)) = [] ∨ (0 < tinyDrop e ∧ (psC c (decide (t ≠ 0)) = ["rounded"] ∨
-              (psC c (decide (t ≠ 0)) = ["inexact", "rounded"] ∧
-                (decide (t ≠ 0) || decide (c % 10 ^ tinyDrop e ≠ 0)) = true))) := by
+        · rw [sort_out _ _ (psC_ok P c _) (limSig_sub _ _ _)]
+          have hPS : psC P c (decide (t ≠ 0)) = [] ∨ (0 < tdA P emin e ∧ (psC P c (decide (t ≠ 0)) = ["rounded"] ∨
+              (psC P c (decide (t ≠ 0)) = ["inexact", "rounded"] ∧
+                (decide (t ≠ 0) || decide (c % 10 ^ tdA P emin e ≠ 0)) = true))) := by
             unfold psC lostSig
-            by_cases big : 34 < ndig c
+            by_cases big : P < ndig c
             · right
-              have dpos : ndig c - 34 ≤ tinyDrop e := by unfold tinyDrop; omega
-              refine ⟨by unfold tinyDrop; omega, ?_⟩
+              have dpos : ndig c - P ≤ tdA P emin e := by unfold tdA; omega
+              refine ⟨by unfold tdA; omega, ?_⟩
               simp only [big, ite_true]
               split
               · rename_i hl
@@ -274,60 +292,61 @@ theorem ctx4_fit (D : Dispatcher) {E : List (Term × Term)} (h : CtxOk E 34 .hal
                 · right
                   intro h0
                   apply hl
-                  have : c % 10 ^ tinyDrop e % 10 ^ (ndig c - 34) = c % 10 ^ (ndig c - 34) :=
+                  have : c % 10 ^ tdA P emin e % 10 ^ (ndig c - P) = c % 10 ^ (ndig c - P) :=
                     Nat.mod_mod_of_dvd c (Nat.pow_dvd_pow 10 dpos)
                   rw [← this, h0]; simp
               · exact Or.inl rfl
             · left; simp [big]
           rw [canon_sub _ _ _ _ hPS]
-          have ff : fitF s' (c * 10 ^ k + t) (e - k) =
-              if rq c (tinyDrop e) = 0 then ["clamped", "inexact", "rounded", "subnormal", "underflow"]
-              else if (decide (t ≠ 0) || decide (c % 10 ^ tinyDrop e ≠ 0)) = true then
+          have ff : fitFA P m emax emin s' (c * 10 ^ k + t) (e - k) =
+              if qS m s' c (tdA P emin e) (decide (t ≠ 0)) = 0 then
+                ["clamped", "inexact", "rounded", "subnormal", "underflow"]
+              else if (decide (t ≠ 0) || decide (c % 10 ^ tdA P emin e ≠ 0)) = true then
                 ["inexact", "rounded", "subnormal", "underflow"]
-              else if 0 < tinyDrop e then ["rounded", "subnormal"] else ["subnormal"] := by
-            simp only [fitF, X0, yes, ite_true, ite_false, t1]
-            by_cases q0 : rq c (tinyDrop e) = 0
+              else if 0 < tdA P emin e then ["rounded", "subnormal"] else ["subnormal"] := by
+            simp only [fitFA, X0, yes, ite_true, ite_false, t1]
+            by_cases q0 : qS m s' c (tdA P emin e) (decide (t ≠ 0)) = 0
             · simp only [q0, ite_true]
             · simp only [q0, ite_false]
-              by_cases l : (decide (t ≠ 0) || decide (c % 10 ^ tinyDrop e ≠ 0)) = true
+              by_cases l : (decide (t ≠ 0) || decide (c % 10 ^ tdA P emin e ≠ 0)) = true
               · simp only [t3.mpr l, l, ite_true, ne_eq, not_false_eq_true]
-              · have l' : ¬ (c * 10 ^ k + t) % 10 ^ tinyDrop (e - k) ≠ 0 := fun hh => l (t3.mp hh)
+              · have l' : ¬ (c * 10 ^ k + t) % 10 ^ tdA P emin (e - k) ≠ 0 := fun hh => l (t3.mp hh)
                 simp only [l, l', t4, ite_false, Bool.false_eq_true]
           rw [ff]
       · -- A result in range is kept.
         rw [ite_f sub] at hx0
-        obtain ⟨env', E', hr, he', hE'⟩ := ctx4_round D h s' c e _ c0 hb' fits _ [] (by simp [okSigs]) (by rw [hRd]; exact hx0) env henv
-        have no : ¬ (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 < -6143 := by rw [hadjX]; omega
+        obtain ⟨env', E', hr, he', hE'⟩ := ctx4_round D h hP hle s' c e _ c0 hb' fits _ [] (by simp [okSigs])
+          (by rw [hRd]; exact hx0) env henv
+        have no : ¬ (e - (k : Int)) + (ndig (c * 10 ^ k + t) : Int) - 1 < emin := by rw [hadjX]; omega
         refine ⟨env', E', _, ?_, he', hE', ?_⟩
-        · have fv : fitV s' (c * 10 ^ k + t) (e - k) = decA R := by
-            simp only [fitV, X0, no, (not_congr ovIff).mpr ov, ite_false, ← hR]
+        · have fv : fitVA P m emax emin s' (c * 10 ^ k + t) (e - k) = decA R := by
+            simp only [fitVA, X0, no, (not_congr ovIff).mpr ov, ite_false, ← hR]
           rw [fv]; exact hr
-        · rw [sort_out _ _ (psC_ok c _) (Or.inl rfl)]
-          have ff : fitF s' (c * 10 ^ k + t) (e - k) = canon (psC c (decide (t ≠ 0)) ++ []) := by
-            simp only [fitF, X0, no, (not_congr ovIff).mpr ov, ite_false]
+        · rw [sort_out _ _ (psC_ok P c _) (Or.inl rfl)]
+          have ff : fitFA P m emax emin s' (c * 10 ^ k + t) (e - k) = canon (psC P c (decide (t ≠ 0)) ++ []) := by
+            simp only [fitFA, X0, no, (not_congr ovIff).mpr ov, ite_false]
             unfold psC lostSig
-            by_cases big : 34 < ndig c
-            · have nk : ndig (c * 10 ^ k + t) - 34 = (ndig c - 34) + k := by omega
-              by_cases l : c % 10 ^ (ndig c - 34) ≠ 0 ∨ t ≠ 0
-              · have l' : (decide (t ≠ 0) || decide (c % 10 ^ (ndig c - 34) ≠ 0)) = true := by
+            by_cases big : P < ndig c
+            · have nk : ndig (c * 10 ^ k + t) - P = (ndig c - P) + k := by omega
+              by_cases l : c % 10 ^ (ndig c - P) ≠ 0 ∨ t ≠ 0
+              · have l' : (decide (t ≠ 0) || decide (c % 10 ^ (ndig c - P) ≠ 0)) = true := by
                   simp only [Bool.or_eq_true, decide_eq_true_eq]; exact Or.comm.mp l
-                have lX : (c * 10 ^ k + t) % 10 ^ (ndig (c * 10 ^ k + t) - 34) ≠ 0 := by
+                have lX : (c * 10 ^ k + t) % 10 ^ (ndig (c * 10 ^ k + t) - P) ≠ 0 := by
                   rw [nk]; exact (mod_tail_ne c k t _ ht).mpr l
                 rw [ite_t lX]
                 simp only [big, l', ite_true]; rfl
-              · have l' : (decide (t ≠ 0) || decide (c % 10 ^ (ndig c - 34) ≠ 0)) = false := by
+              · have l' : (decide (t ≠ 0) || decide (c % 10 ^ (ndig c - P) ≠ 0)) = false := by
                   simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]
                   exact ⟨fun h => l (Or.inr h), fun h => l (Or.inl h)⟩
-                have lX : ¬ (c * 10 ^ k + t) % 10 ^ (ndig (c * 10 ^ k + t) - 34) ≠ 0 := by
+                have lX : ¬ (c * 10 ^ k + t) % 10 ^ (ndig (c * 10 ^ k + t) - P) ≠ 0 := by
                   rw [nk]; exact fun hh => l ((mod_tail_ne c k t _ ht).mp hh)
-                rw [ite_f lX, ite_t (show 34 < ndig (c * 10 ^ k + t) by omega)]
+                rw [ite_f lX, ite_t (show P < ndig (c * 10 ^ k + t) by omega)]
                 simp only [big, l', ite_true, ite_false, Bool.false_eq_true]; rfl
             · have k0 : k = 0 := Classical.byContradiction fun hk => big (hbig (Or.inl hk))
               have t0 : t = 0 := Classical.byContradiction fun hk => big (hbig (Or.inr hk))
               subst k0 t0
-              have hm : c % 10 ^ (ndig c - 34) = 0 := by rw [show ndig c - 34 = 0 by omega]; simp [Nat.mod_one]
+              have hm : c % 10 ^ (ndig c - P) = 0 := by rw [show ndig c - P = 0 by omega]; simp [Nat.mod_one]
               simp only [Nat.pow_zero, Nat.mul_one, Nat.add_zero, hm, big, ite_false, ne_eq, not_true_eq_false]
               rfl
           rw [ff]
 
-end DecimalLaws
