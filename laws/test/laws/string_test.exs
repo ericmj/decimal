@@ -93,6 +93,31 @@ defmodule Decimal.StringLawsTest do
       exact DecimalLaws.parse_to_string_normal_value x requires
       """
 
+    law parse_infinity(sign, text),
+      requires: sign in ["", "+", "-"] and is_binary(text) and prefix?(text, "inf"),
+      ensures:
+        Decimal.parse(sign <> text) ==
+          {special(sign, :inf), drop(text, if(prefix?(text, "infinity"), do: 8, else: 3))},
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_infinity sign text requires
+      """
+
+    law parse_nan(sign, text),
+      requires: sign in ["", "+", "-"] and is_binary(text) and prefix?(text, "nan"),
+      ensures: Decimal.parse(sign <> text) == {special(sign, :NaN), drop(text, 3)},
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_nan sign text requires
+      """
+
+    law parse_letter_error(sign, text),
+      requires:
+        sign in ["", "+", "-"] and is_binary(text) and starts_with_letter?(text) and
+          not prefix?(text, "inf") and not prefix?(text, "nan"),
+      ensures: Decimal.parse(sign <> text) == :error,
+      proof: ~LEAN"""
+      exact DecimalLaws.parse_letter_error sign text requires
+      """
+
     law new_to_string(x),
       requires: finite?(x) and elem(x, 1) < max_coef() and abs(elem(x, 2)) <= 6144,
       ensures: Decimal.new(Decimal.to_string(decimal(x))) == decimal(x),
@@ -194,6 +219,25 @@ defmodule Decimal.StringLawsTest do
     do: value_compare(parsed, decimal(x)) == :eq
 
   def same_value?(_parsed, _x), do: false
+
+  # Whether `text` starts with `word`, ignoring the case of ASCII letters.
+  def prefix?(_text, <<>>), do: true
+
+  def prefix?(<<byte, text::binary>>, <<letter, word::binary>>),
+    do: ascii_lower(byte) == letter and prefix?(text, word)
+
+  def prefix?(_text, _word), do: false
+
+  def ascii_lower(byte) when byte in ?A..?Z, do: byte + 32
+  def ascii_lower(byte), do: byte
+
+  # The first letter of "inf" or "nan" in either case.
+  def starts_with_letter?(<<byte, _::binary>>), do: byte in [?i, ?I, ?n, ?N]
+  def starts_with_letter?(_text), do: false
+
+  def special(sign, coef), do: %Decimal{sign: if(sign == "-", do: -1, else: 1), coef: coef}
+
+  def drop(text, count), do: binary_part(text, count, byte_size(text) - count)
 
   def digits?(<<>>), do: true
   def digits?(<<digit, rest::binary>>) when digit in ?0..?9, do: digits?(rest)
