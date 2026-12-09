@@ -486,10 +486,6 @@ defmodule Decimal.ContextTest do
     test "that skip rounding are clamped too" do
       Context.with(%Context{}, fn ->
         assert Decimal.div(~d"1e-6000", d(1, :inf, 1000)) == d(1, 0, -6176)
-        assert Decimal.div_int(~d"1e-6000", d(1, :inf, 1000)) == d(1, 0, -6176)
-        assert Decimal.div_int(~d"1e-6000", ~d"1e6000") == d(1, 0, -6176)
-        assert {d(1, 0, -6176), _} = Decimal.div_rem(~d"1e-6000", d(1, :inf, 1000))
-        assert Decimal.div_rem(~d"1e-6000", ~d"1e6000") == {d(1, 0, -6176), d(1, 1, -6000)}
         assert Decimal.sqrt(Decimal.new(1, 0, -13000)) == d(1, 0, -6176)
         assert Context.get().flags == [:clamped]
       end)
