@@ -12,6 +12,8 @@ defmodule Decimal.NormalizeLawsTest do
     termination_suffix &Decimal.strip_trailing_zeros/2, ~LEAN"partial_fixpoint"
     termination_suffix &Decimal.strip_trailing_zeros_one/2, ~LEAN"partial_fixpoint"
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
+    termination_suffix &DecimalLaws.digits/1, ~LEAN"partial_fixpoint"
+    termination_suffix &Decimal.NormalizeLawsTest.stripped/1, ~LEAN"partial_fixpoint"
 
     postlude [
       "shared/common",
@@ -23,6 +25,7 @@ defmodule Decimal.NormalizeLawsTest do
       "shared/finite",
       "shared/representable",
       "shared/pow10",
+      "shared/rounded",
       "normalize/postlude"
     ]
 
@@ -45,6 +48,20 @@ defmodule Decimal.NormalizeLawsTest do
       ensures: Decimal.normalize(Decimal.normalize(decimal(x))) == Decimal.normalize(decimal(x)),
       proof: ~LEAN"""
       exact DecimalLaws.normalize_idempotent x requires
+      """
+
+    law normalize_rounded(x),
+      requires: finite?(x) and normal?(rounded(x)),
+      ensures: Decimal.normalize(decimal(x)) == decimal(stripped(rounded(x))),
+      proof: ~LEAN"""
+      exact DecimalLaws.normalize_rounded x requires
+      """
+
+    law normalize_idempotent_rounded(x),
+      requires: finite?(x) and normal?(rounded(x)),
+      ensures: Decimal.normalize(Decimal.normalize(decimal(x))) == Decimal.normalize(decimal(x)),
+      proof: ~LEAN"""
+      exact DecimalLaws.normalize_idempotent_rounded x requires
       """
 
     law negate_representable(x),
@@ -83,6 +100,15 @@ defmodule Decimal.NormalizeLawsTest do
     do: (coef == 0 and exp == 0) or (is_integer(coef) and rem(coef, 10) != 0)
 
   def canonical?(_num, _sign), do: false
+
+  # The decimal with its trailing zeros moved into the exponent, and zero with
+  # exponent 0.
+  def stripped({sign, 0, _exp}), do: {sign, 0, 0}
+
+  def stripped({sign, coef, exp}) when rem(coef, 10) == 0,
+    do: stripped({sign, div(coef, 10), exp + 1})
+
+  def stripped(num), do: num
   def negated({sign, coef, exp}), do: {-sign, coef, exp}
 
   def absolute({_sign, coef, exp}), do: {1, coef, exp}
