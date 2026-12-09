@@ -1577,8 +1577,8 @@ defmodule Decimal do
   def sqrt(%Decimal{coef: 0, exp: exp} = num),
     do: context(%{num | exp: exp >>> 1})
 
-  def sqrt(%Decimal{sign: -1} = num),
-    do: error(:invalid_operation, "less than zero", num)
+  def sqrt(%Decimal{sign: -1}),
+    do: error(:invalid_operation, "less than zero", %Decimal{coef: :NaN})
 
   def sqrt(%Decimal{sign: 1, coef: :inf} = num),
     do: num
