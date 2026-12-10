@@ -21,6 +21,7 @@ defmodule Decimal.DivLawsTest do
       "shared/representable",
       "shared/pow10",
       "shared/strip",
+      "shared/div_round",
       "div/postlude"
     ]
 
