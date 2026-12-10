@@ -16,7 +16,6 @@ defmodule Decimal.RangeLawsTest do
     cutoffs()
     termination_suffix &DecimalLaws.pow10/1, ~LEAN"partial_fixpoint"
     termination_suffix &DecimalLaws.digits/1, ~LEAN"partial_fixpoint"
-    termination_suffix &:lists.mergel/2, ~LEAN"partial_fixpoint", recur: true
 
     postlude [
       "shared/common",

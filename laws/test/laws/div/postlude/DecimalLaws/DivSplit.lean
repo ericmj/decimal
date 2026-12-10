@@ -26,7 +26,7 @@ open Elixir.Decimal
 
 /-- What `div_int/2` returns. -/
 def divIntT (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int) : Term :=
-  if remQ A B e1 e2 = 0 then dec (divSign s1 s2) 0 (clampE (e1 - e2))
+  if remQ A B e1 e2 = 0 then dec (divSign s1 s2) 0 0
   else dec (divSign s1 s2) (remQ A B e1 e2) 0
 
 /-- What `rem/2` returns. -/
@@ -67,9 +67,8 @@ theorem div_int_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
       simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
         rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
       apply writes_ctx_get <;> intro G <;>
-      simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte,
-        Erlang.erlang.«-/2_integers», bind_assoc] <;>
-      exact ctx4_zero D' _ _ G
+      simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
+      exact ctx4_zero D' _ G
   · split
     · rename_i heq; simp at heq; omega
     by_cases z : A * 10 ^ p / (B * 10 ^ q) = 0
@@ -77,9 +76,8 @@ theorem div_int_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
         apply writes_ctx_get <;> intro G <;>
-        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte,
-          Erlang.erlang.«-/2_integers», bind_assoc] <;>
-        exact ctx4_zero D' _ _ G
+        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
+        exact ctx4_zero D' _ G
     · by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>

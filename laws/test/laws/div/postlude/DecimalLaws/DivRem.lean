@@ -16,9 +16,8 @@ set_option linter.unusedSimpArgs false
 `Decimal.div_rem/2` on representable operands whose integer quotient has at
 most 34 digits. With both aligned at the smaller exponent, as `N` and `D`, the
 quotient is `N / D` and the remainder `N - D * (N / D)` at that exponent, which
-`context/4` returns as is; a zero quotient keeps its exponent within the
-context's limits and leaves the dividend, which `context/4` returns as is, as
-the remainder.
+`context/4` returns as is; a zero quotient has exponent 0 and leaves the
+dividend, which `context/4` returns as is, as the remainder.
 -/
 
 namespace DecimalLaws
@@ -49,38 +48,6 @@ theorem exact_rem_gen (d : Dispatcher) (s1 : Int) (A : Nat) (e1 s2 : Int) (B : N
   simp only [dec_keys_struct, dec_keys_coef, dec_keys4, dec_keys3, Erlang.erlang.«*/2_integers», rofe, rok_bind,
     add_align_spec, Erlang.erlang.«-/2_integers», min_int, rpure]
 
-/-- The exponent the context gives a zero: clamped from etiny to emax. -/
-def clampE (e : Int) : Int := if 6144 < e then 6144 else if e < -6176 then -6176 else e
-
-theorem exponent_limits_zero_clamp (s e : Int) (dg F u b : Term) :
-    ∃ ES, okSigs ES ∧
-      «exponent_limits/5» (dec s 0 e) dg (ctxF F) u b = .ok (.tuple #[dec s 0 (clampE e), atoms ES]) := by
-  rw [«exponent_limits/5»]
-  simp only [dec_keys_coef, isMember_int_special, Lynx.Except.guard_ok, dec_keys3, Term.atom.injEq,
-    String.reduceEq, imp_self, reduceCtorEq]
-  simp only [ctx_keys_emax_emin, ne_int_atom, Term.true, Lynx.Except.andAlso_true,
-    cmp_gt, cmp_lt, etiny_ctx, Lynx.Except.ok_bind, is_map_dec, Lynx.Except.guard_ok, update_exp_dec,
-    Lynx.Except.pure_eq_ok]
-  unfold clampE
-  by_cases hi : (6144 : Int) < e
-  · rw [decide_eq_true hi]
-    exact ⟨["clamped"], by simp [okSigs, okSig], by simp [hi, boolT, atoms]⟩
-  · rw [decide_eq_false hi]
-    by_cases lo : e < (-6176 : Int)
-    · rw [decide_eq_true lo]
-      exact ⟨["clamped"], by simp [okSigs, okSig], by simp [hi, lo, boolT, atoms]⟩
-    · rw [decide_eq_false lo]
-      exact ⟨[], by simp [okSigs], by simp [hi, lo, boolT, atoms]⟩
-
-theorem ctx4_zero (d : Dispatcher) (s e : Int) (G : List String) :
-    Writes («context/4» d (dec s 0 e) .nil (.atom "false") (ctxF (atoms G))) (dec s 0 (clampE e)) := by
-  obtain ⟨ES, hES, hx⟩ := exponent_limits_zero_clamp s e (.integer 1) (atoms G) (dec s 0 e) (.atom "false")
-  obtain ⟨S, hS, hm⟩ := merge_signals_gen [] ES (by simp [okSigs]) hES
-  simp only [atoms_nil] at hm
-  simp only [«context/4», ctx_keys_struct, «context/5», dec_keys_coef, Term.atom.injEq, String.reduceEq,
-    imp_self, reduceCtorEq, false_and, and_false, forall_const, hx, ofExcept_ok_bind, hm]
-  exact handle_error_finish d S G hS _ _ rfl
-
 theorem ctx4_rem (d : Dispatcher) (s : Int) (R : Nat) (e : Int) (hR : R < 10 ^ 34) (lo : -6176 ≤ e)
     (hi : e ≤ 6111) (G : List String) :
     Writes («context/4» d (dec s R e) .nil (.atom "false") (ctxF (atoms G))) (dec s R e) := by
@@ -88,13 +55,17 @@ theorem ctx4_rem (d : Dispatcher) (s : Int) (R : Nat) (e : Int) (hR : R < 10 ^ 3
   simp only [«context/4», ctx_keys_struct]
   exact ctx5_writes d s R e [] (by simp [okSigs]) (.atom "nil") (Or.inl ⟨rfl, rfl⟩) hn lo (by omega) G
 
+theorem ctx4_zero (d : Dispatcher) (s : Int) (G : List String) :
+    Writes («context/4» d (dec s 0 0) .nil (.atom "false") (ctxF (atoms G))) (dec s 0 0) :=
+  ctx4_rem d s 0 0 (pow_pos10 34) (by omega) (by omega) G
+
 /-- The integer quotient of the operands aligned at the smaller exponent. -/
 def remQ (A B : Nat) (e1 e2 : Int) : Nat :=
   A * 10 ^ (e1 - min e1 e2).toNat / (B * 10 ^ (e2 - min e1 e2).toNat)
 
 /-- What `div_rem/2` returns. -/
 def divRemT (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int) : Term :=
-  if remQ A B e1 e2 = 0 then .tuple #[dec (divSign s1 s2) 0 (clampE (e1 - e2)), dec s1 A e1]
+  if remQ A B e1 e2 = 0 then .tuple #[dec (divSign s1 s2) 0 0, dec s1 A e1]
   else .tuple #[dec (divSign s1 s2) (remQ A B e1 e2) 0,
     dec s1 (A * 10 ^ (e1 - min e1 e2).toNat - B * 10 ^ (e2 - min e1 e2).toNat * remQ A B e1 e2 : Nat)
       (min e1 e2)]
@@ -147,9 +118,8 @@ theorem div_rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
       simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
         rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
       apply writes_ctx_get <;> intro G <;>
-      simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte,
-        Erlang.erlang.«-/2_integers», bind_assoc] <;>
-      exact writes_bind (ctx4_zero D' _ _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
+      simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
+      exact writes_bind (ctx4_zero D' _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
   · split
     · rename_i heq; simp at heq; omega
     by_cases z : A * 10 ^ p / (B * 10 ^ q) = 0
@@ -157,9 +127,8 @@ theorem div_rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
         apply writes_ctx_get <;> intro G <;>
-        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte,
-          Erlang.erlang.«-/2_integers», bind_assoc] <;>
-        exact writes_bind (ctx4_zero D' _ _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
+        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
+        exact writes_bind (ctx4_zero D' _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
     · by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
