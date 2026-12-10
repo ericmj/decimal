@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Two pushes in a row would otherwise both try to release the version
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The GitHub environment that decimal's workload identity on hex.pm names
+    environment: release
+    permissions:
+      contents: write # create the version tag and the GitHub release
+      id-token: write # the OIDC token mix hex.publish exchanges with Workload Identity
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28"
+          elixir-version: "1.19"
+
+      # Publishes the version in mix.exs to Hex, tags it and creates the GitHub
+      # release with the version's CHANGELOG.md section, each when it's missing
+      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
