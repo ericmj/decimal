@@ -1064,7 +1064,7 @@ defmodule Decimal do
 
     case integer_division(div_sign, coef1, exp1, coef2, exp2, ctx.precision) do
       {:ok, result} ->
-        result
+        context(result, [], false, ctx)
 
       :zero ->
         context(%Decimal{sign: div_sign, coef: 0, exp: 0}, [], false, ctx)
@@ -1123,7 +1123,7 @@ defmodule Decimal do
 
     case integer_division(div_sign, coef1, exp1, coef2, exp2, ctx.precision) do
       {:ok, result} ->
-        exact_rem(num1, num2, result, ctx)
+        exact_rem(num1, num2, result, [], ctx)
 
       :zero ->
         zero_quotient_rem(num1, num2, ctx)
@@ -1196,7 +1196,12 @@ defmodule Decimal do
 
     case integer_division(div_sign, coef1, exp1, coef2, exp2, ctx.precision) do
       {:ok, result} ->
-        {result, exact_rem(num1, num2, result, ctx)}
+        # The quotient's signals are recorded together with the remainder's,
+        # so a trap raises with the flags of both.
+        {quotient, signals} =
+          exponent_limits(result, coef_length(result.coef), ctx, result, false)
+
+        {quotient, exact_rem(num1, num2, result, signals, ctx)}
 
       :zero ->
         {context(%Decimal{sign: div_sign, coef: 0, exp: 0}, [], false, ctx),
@@ -2777,8 +2782,9 @@ defmodule Decimal do
   #
   # The quotient is floor(|num1| / |num2|), so the difference is non-negative
   # and the remainder carries the dividend's sign - also when the remainder
-  # is zero, as IEEE 754 defines it.
-  defp exact_rem(%Decimal{} = num1, %Decimal{} = num2, %Decimal{coef: qcoef}, ctx) do
+  # is zero, as IEEE 754 defines it. `signals` are recorded along with the
+  # remainder's own.
+  defp exact_rem(%Decimal{} = num1, %Decimal{} = num2, %Decimal{coef: qcoef}, signals, ctx) do
     %Decimal{sign: sign1, coef: coef1, exp: exp1} = num1
     %Decimal{coef: coef2, exp: exp2} = num2
 
@@ -2786,7 +2792,7 @@ defmodule Decimal do
 
     context(
       %Decimal{sign: sign1, coef: coef1 - prod, exp: Kernel.min(exp1, exp2)},
-      [],
+      signals,
       false,
       ctx
     )
