@@ -23,6 +23,7 @@ defmodule Decimal.SignalsLawsTest do
       "shared/finite",
       "shared/pow10",
       "shared/representable",
+      "shared/strip",
       "shared/context_any",
       "signals/postlude"
     ]
@@ -161,6 +162,25 @@ defmodule Decimal.SignalsLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.mult_flags x y requires
       """
+
+    law div_flags(x, y),
+      requires:
+        finite?(x) and finite?(y) and elem(x, 1) != 0 and elem(y, 1) != 0 and
+          adjusted(quotient(x, y)) >= -6143 and adjusted(quotient(x, y)) < 6144,
+      ensures:
+        flags_after(fn -> Decimal.div(decimal(x), decimal(y)) end) == expected_div_flags(x, y),
+      proof: ~LEAN"""
+      exact DecimalLaws.div_flags x y requires
+      """
+
+    law div_by_infinity(x, s),
+      requires: finite?(x) and s in [1, -1],
+      ensures:
+        result_flags(fn -> Decimal.div(decimal(x), infinity(s)) end) ==
+          {decimal({elem(x, 0) * s, 0, -6176}), [:clamped]},
+      proof: ~LEAN"""
+      exact DecimalLaws.div_by_infinity x s requires
+      """
   end
 
   def nan(sign), do: %Decimal{sign: sign, coef: :NaN}
@@ -200,6 +220,13 @@ defmodule Decimal.SignalsLawsTest do
     :lists.sort(Decimal.Context.get().flags)
   end
 
+  # The result of the function in the context of a fresh process, the default
+  # one, and the context flags it leaves, sorted.
+  def result_flags(fun) do
+    result = fun.()
+    {result, :lists.sort(Decimal.Context.get().flags)}
+  end
+
   # The adjusted exponent: the exponent of the most significant digit.
   def adjusted({_sign, coef, exp}), do: exp + digits(coef) - 1
 
@@ -229,4 +256,32 @@ defmodule Decimal.SignalsLawsTest do
 
   def product({sign1, coef1, exp1}, {sign2, coef2, exp2}),
     do: {sign1 * sign2, coef1 * coef2, exp1 + exp2}
+
+  # The power of ten that scales the dividend's coefficient to a quotient of
+  # at least 36 digits.
+  def div_scale({_sign1, coef1, _exp1}, {_sign2, coef2, _exp2}),
+    do: max(0, 34 + digits(coef2) - digits(coef1) + 2)
+
+  # x / y truncated to at least 36 digits.
+  def quotient({sign1, coef1, exp1} = x, {sign2, coef2, exp2} = y) do
+    scale = div_scale(x, y)
+    {sign1 * sign2, div(coef1 * pow10(scale), coef2), exp1 - exp2 - scale}
+  end
+
+  # Dividing to 34 digits signals :inexact and :rounded when the quotient has
+  # a nonzero digit past its 34th. An exact quotient is kept at the exponent
+  # of x's minus y's, or below it when it needs digits there, so rounding it
+  # to 34 digits signals :rounded alone when its 34 digits end above that
+  # exponent.
+  def expected_div_flags({_sign1, coef1, _exp1} = x, {_sign2, coef2, _exp2} = y) do
+    scale = div_scale(x, y)
+    {_sign, coef, _exp} = quotient(x, y)
+    drop = digits(coef) - 34
+
+    cond do
+      rem(coef1 * pow10(scale), coef2) != 0 or rem(coef, pow10(drop)) != 0 -> [:inexact, :rounded]
+      drop > scale -> [:rounded]
+      true -> []
+    end
+  end
 end
