@@ -102,6 +102,12 @@
   spec's minus computes `0 - x`. With `:floor` rounding, `Decimal.negate(0)`
   still returns `-0`.
 
+* Fix `Decimal.max/2` and `Decimal.min/2` returning the other operand
+  unrounded when one operand is NaN (e.g. `Decimal.max("NaN", "1.2345")` with
+  precision 3 returned `1.2345`). The other operand is now rounded to the
+  context, with its flags, as it is when neither operand is NaN: `1.23`, with
+  `:inexact` and `:rounded`.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
