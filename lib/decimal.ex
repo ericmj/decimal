@@ -959,11 +959,17 @@ defmodule Decimal do
     %{num1 | sign: sign}
   end
 
+  # A finite number divided by ±Infinity is zero at etiny, the smallest
+  # exponent the context allows. Without an emin there is no etiny, and the
+  # zero takes the exponent the operands give it.
   def div(%Decimal{sign: sign1, exp: exp1}, %Decimal{sign: sign2, coef: :inf, exp: exp2}) do
     sign = if sign1 == sign2, do: 1, else: -1
-    # TODO: Subnormal
-    # exponent?
-    context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2})
+    ctx = Context.get()
+
+    case ctx.emin do
+      :infinity -> context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2}, [], false, ctx)
+      _emin -> context(%Decimal{sign: sign, coef: 0, exp: etiny(ctx)}, [:clamped], false, ctx)
+    end
   end
 
   def div(%Decimal{coef: 0}, %Decimal{coef: 0}),

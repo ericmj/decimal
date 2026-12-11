@@ -703,7 +703,7 @@ defmodule DecimalTest do
     assert Decimal.div(~d"nan", ~d"2") == d(1, :NaN, 0)
 
     assert Decimal.div(~d"-inf", ~d"-2") == d(1, :inf, 0)
-    assert Decimal.div(~d"5", ~d"-inf") == d(-1, 0, 0)
+    assert Decimal.div(~d"5", ~d"-inf") == d(-1, 0, -6176)
 
     assert_raise Error, fn ->
       Decimal.div(~d"inf", ~d"inf")
@@ -716,6 +716,21 @@ defmodule DecimalTest do
     assert_raise Error, "division_by_zero", fn ->
       Decimal.div(~d"1", ~d"0")
     end
+  end
+
+  test "div/2 of a finite number by infinity is zero at etiny" do
+    Context.with(%Context{precision: 9, emin: -99, emax: 99}, fn ->
+      assert Decimal.div(~d"-1.5E+3", ~d"inf") == d(-1, 0, -107)
+      assert Decimal.div(~d"0", ~d"inf") == d(1, 0, -107)
+      assert Decimal.div(~d"1E+50", ~d"-inf") == d(-1, 0, -107)
+      assert Context.get().flags == [:clamped]
+    end)
+
+    Context.with(%Context{precision: 9, emin: :infinity}, fn ->
+      assert Decimal.div(~d"5", ~d"-inf") == d(-1, 0, 0)
+      assert Decimal.div(~d"1E-5", ~d"inf") == d(1, 0, -5)
+      assert Context.get().flags == []
+    end)
   end
 
   test "div/2 carries the remainder as a sticky bit when rounding" do
