@@ -3386,6 +3386,10 @@ defmodule Decimal do
   # digit run separately and shift the integer part up, rather than copying the
   # two runs into one binary to convert together. A fraction can only exist
   # when a dot was consumed, so its digits sit at `int_size + 1` in the input.
+  # A fraction holding every significant digit is converted from its first
+  # significant digit, so the work depends on the digit count and not on how
+  # many zeros come before it. Otherwise the integer part is nonzero and the
+  # fraction is shorter than the significant digits, which bounds the shift.
   defp parse_coef(_bin, _int_size, _float_size, significant, acc)
        when significant <= @accum_digits,
        do: acc
@@ -3394,8 +3398,11 @@ defmodule Decimal do
     :erlang.binary_to_integer(binary_part(bin, 0, int_size))
   end
 
-  defp parse_coef(bin, 0, float_size, _significant, _acc) do
-    :erlang.binary_to_integer(binary_part(bin, 1, float_size))
+  defp parse_coef(bin, int_size, float_size, significant, _acc)
+       when significant <= float_size do
+    :erlang.binary_to_integer(
+      binary_part(bin, int_size + 1 + float_size - significant, significant)
+    )
   end
 
   defp parse_coef(bin, int_size, float_size, _significant, _acc) do

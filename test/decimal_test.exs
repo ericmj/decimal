@@ -178,6 +178,30 @@ defmodule DecimalTest do
     assert Decimal.parse("1" <> zeros.(10) <> "e-6200") == :error
   end
 
+  @tag timeout: @bounded_smoke_timeout
+  test "parse/2 of a fraction with many leading zeros under default limits" do
+    digits = "123456789012345678"
+    coef = 123_456_789_012_345_678
+
+    assert Decimal.parse("0.00" <> digits) == {d(1, coef, -20), ""}
+    assert Decimal.parse("000.00" <> digits <> "e20") == {d(1, coef, 0), ""}
+    assert Decimal.parse(".00" <> digits) == {d(1, coef, -20), ""}
+    assert Decimal.parse("0.00" <> digits <> "00") == {d(1, coef * 100, -22), ""}
+
+    digits34 = String.duplicate("7", 34)
+
+    assert Decimal.parse("0.0" <> digits34) ==
+             {d(1, :erlang.binary_to_integer(digits34), -35), ""}
+
+    for zeros <- [1_262_574, 1_262_575] do
+      input = "0." <> String.duplicate("0", zeros) <> digits <> "e#{zeros + 18}"
+
+      assert_runs_quickly("parse/2 fraction leading zeros", fn ->
+        assert Decimal.parse(input) == {d(1, coef, 0), ""}
+      end)
+    end
+  end
+
   test "parse/2 with very long digit strings under explicit limits" do
     digits = String.duplicate("9", 50_000)
     coef = :erlang.binary_to_integer(digits)

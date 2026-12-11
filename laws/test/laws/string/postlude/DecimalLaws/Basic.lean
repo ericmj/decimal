@@ -221,6 +221,18 @@ theorem val_zeros (D : List UInt8) (h : lzc D = D.length) : val D = 0 := by
       simp at ih ⊢; exact ih (by omega)
     · omega
 
+theorem val_drop_lzc (l : List UInt8) : val (l.drop (lzc l)) = val l := by
+  induction l with
+  | nil => rfl
+  | cons b r ih =>
+    simp only [lzc]
+    split
+    · rename_i h
+      subst h
+      simp only [List.drop_succ_cons, ih]
+      simp [val]
+    · simp
+
 abbrev Inv (D : List UInt8) (acc : Int) : Prop := D.length - lzc D ≤ 17 → acc = val D
 
 theorem pdc_code (ds rest D : List UInt8) (acc : Int)

@@ -133,7 +133,7 @@ theorem parse_coef_code (ds1 ds2 tail : List UInt8) (dot : Bool) (acc : Int)
     generalize ((ds1 ++ ds2).length - lzc (ds1 ++ ds2) : Nat) = G at this
     simp [this, inv small]
   have : ¬ (((ds1 ++ ds2).length - lzc (ds1 ++ ds2) : Nat) : Int) ≤ 17 := by omega
-  generalize ((ds1 ++ ds2).length - lzc (ds1 ++ ds2) : Nat) = G at this
+  generalize hG : ((ds1 ++ ds2).length - lzc (ds1 ++ ds2) : Nat) = G at this
   simp only [Erlang.erlang.«=</2_integers», this, ↓reduceIte, Term.false, guard_false]
   by_cases e2 : ds2 = []
   · subst e2
@@ -147,8 +147,43 @@ theorem parse_coef_code (ds1 ds2 tail : List UInt8) (dot : Bool) (acc : Int)
       simpa [List.drop_append_of_le_length] using this
     split
     · rename_i h; simp at h; exact absurd h e2
-    · rename_i h; simp at h; simp_all
-    · simp [p1, v1, p2, v2, pow10_nat, val_append]
+    · by_cases hc : G ≤ ds2.length
+      · simp only [List.length_append] at hG lz
+        have hl : lzc (ds1 ++ ds2) = ds1.length + (ds2.length - G) := by omega
+        have dr : (ds1 ++ ds2).drop (lzc (ds1 ++ ds2)) = ds2.drop (ds2.length - G) := by
+          have z : List.drop (ds1.length + (ds2.length - G)) ds1 = [] := List.drop_eq_nil_of_le (by omega)
+          have i : ds1.length + (ds2.length - G) - ds1.length = ds2.length - G := by omega
+          rw [hl, List.drop_append, z, i, List.nil_append]
+        have vd : val (ds2.drop (ds2.length - G)) = val (ds1 ++ ds2) := by
+          rw [← dr]
+          exact val_drop_lzc _
+        have ne : ds2.drop (ds2.length - G) ≠ [] := by
+          intro h
+          have := congrArg List.length h
+          simp at this
+          omega
+        have dd : ∀ b ∈ ds2.drop (ds2.length - G), isDig b := fun b hb => d2 b (List.mem_of_mem_drop hb)
+        have v3 := binary_to_integer_digits _ ne dd
+        have p3 : Erlang.erlang.«binary_part/3» (bin (ds1 ++ 46 :: (ds2 ++ tail)))
+            (.integer ((ds1.length : Int) + 1 + ds2.length - G)) (.integer G) =
+            .ok (bin (ds2.drop (ds2.length - G))) := by
+          have := binary_part_bin (ds1 ++ 46 :: (ds2 ++ tail)) (ds1.length + 1 + (ds2.length - G)) G
+            (by simp; omega)
+          have e : ((ds1.length + 1 + (ds2.length - G) : Nat) : Int) = (ds1.length : Int) + 1 + ds2.length - G := by
+            omega
+          rw [e] at this
+          rw [this]
+          congr 2
+          have d : (ds1 ++ 46 :: (ds2 ++ tail)).drop (ds1.length + 1 + (ds2.length - G)) =
+              ds2.drop (ds2.length - G) ++ tail := by
+            have hk : ds2.length - G ≤ ds2.length := by omega
+            have z : List.drop (ds1.length + 1 + (ds2.length - G)) ds1 = [] := List.drop_eq_nil_of_le (by omega)
+            have i : ds1.length + 1 + (ds2.length - G) - ds1.length = ds2.length - G + 1 := by omega
+            rw [List.drop_append, z, i, List.nil_append, List.drop_succ_cons, List.drop_append_of_le_length hk]
+          rw [d, List.take_append_of_le_length (by simp; omega)]
+          exact List.take_of_length_le (by simp; omega)
+        simp [hc, p3, v3, vd]
+      · simp [hc, p1, v1, p2, v2, pow10_nat, val_append]
 
 theorem pc_nodot (ds1 tail : List UInt8) (acc i f g : Int) (h1 : ds1 ≠ []) (d1 : ∀ b ∈ ds1, isDig b)
     (inv : Inv ds1 acc) (hi : i = ds1.length) (hf : f = 0) (hg : g = ds1.length - lzc ds1) :

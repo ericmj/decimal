@@ -85,10 +85,6 @@ theorem val_ge (l : List UInt8) (hl : ∀ b ∈ l, isDig b) (h : lzc l < l.lengt
   have := Nat.mul_le_mul_right (10 ^ r.length) b49
   omega
 
-theorem val_drop_lzc (l : List UInt8) : val (l.drop (lzc l)) = val l := by
-  conv => rhs; rw [lzc_split l]
-  exact (val_replicate _ _).symm
-
 theorem no_exp_code (t : Term) (fs : Nat) :
     Elixir.Decimal.«no_exp/3» t (.integer fs) (.integer 6144) =
       .ok (if fs ≤ 6144 then .tuple #[.atom "ok", .integer (-(fs : Int)), t] else .atom "error") := by
@@ -219,15 +215,28 @@ theorem pc_lead (F tail : List UInt8) (acc i f g : Int) (hF : F ≠ []) (dF : �
     simp [this, inv small]
   have : ¬ (F.length : Int) - (lzc F : Int) ≤ 17 := by omega
   simp only [Erlang.erlang.«=</2_integers», this, ↓reduceIte, Term.false, guard_false]
-  have v := binary_to_integer_digits F hF dF
-  have p : Erlang.erlang.«binary_part/3» (bin (46 :: (F ++ tail))) (.integer 1) (.integer F.length) =
-      .ok (bin F) := by
-    have := binary_part_bin (46 :: (F ++ tail)) 1 F.length (by simp; omega)
-    simpa using this
+  have g : (F.length : Int) - (lzc F : Int) ≤ F.length := by omega
+  have ne : F.drop (lzc F) ≠ [] := by
+    intro h
+    have := congrArg List.length h
+    simp at this
+    omega
+  have dd : ∀ b ∈ F.drop (lzc F), isDig b := fun b hb => dF b (List.mem_of_mem_drop hb)
+  have v := binary_to_integer_digits _ ne dd
+  have p : Erlang.erlang.«binary_part/3» (bin (46 :: (F ++ tail)))
+      (.integer (1 + (F.length : Int) - ((F.length : Int) - (lzc F : Int))))
+      (.integer ((F.length : Int) - (lzc F : Int))) = .ok (bin (F.drop (lzc F))) := by
+    have := binary_part_bin (46 :: (F ++ tail)) (lzc F + 1) (F.length - lzc F) (by simp; omega)
+    have e1 : ((lzc F + 1 : Nat) : Int) = 1 + (F.length : Int) - ((F.length : Int) - (lzc F : Int)) := by omega
+    have e2 : ((F.length - lzc F : Nat) : Int) = (F.length : Int) - (lzc F : Int) := by omega
+    rw [e1, e2] at this
+    rw [this]
+    congr 2
+    rw [List.drop_succ_cons, List.drop_append_of_le_length lz, List.take_append_of_le_length (by simp)]
+    exact List.take_of_length_le (by simp)
   split
   · rename_i h; simp at h; first | omega | simp_all
-  · simp [p, v]
-  · exfalso; simp_all
+  · simp [g, p, v, val_drop_lzc]
 
 /-- What `parse/1` returns for the sign `s`, the digits `V`, the exponent `ev` after `fs` fraction
 digits and the rest `R`. -/
