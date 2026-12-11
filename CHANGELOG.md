@@ -93,6 +93,10 @@
   `Decimal.div_int("1.00", 3)` returned `0E-2`, printed as `0.00`). A zero
   quotient now has exponent 0, as every other quotient does.
 
+* Fix `Decimal.abs/1` dropping the sign of a negative NaN (e.g.
+  `Decimal.abs(Decimal.new("-NaN"))` returned `NaN`). A NaN is now returned
+  with its own sign, as the General Decimal Arithmetic spec defines it.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
