@@ -58,6 +58,28 @@ defmodule Decimal.RangeLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.mult_in_any_context x y ctx requires
       """
+
+    law div_int_in_any_context(x, y, ctx),
+      requires:
+        finite?(x) and finite?(y) and elem(y, 1) != 0 and context?(ctx) and
+          quotient_fits_in?(x, y, ctx),
+      ensures:
+        in_any_context(ctx, fn -> Decimal.div_int(decimal(x), decimal(y)) end) ==
+          div_int_expected_in(x, y, ctx),
+      proof: ~LEAN"""
+      exact DecimalLaws.div_int_in_any_context x y ctx requires
+      """
+
+    law div_rem_in_any_context(x, y, ctx),
+      requires:
+        finite?(x) and finite?(y) and elem(y, 1) != 0 and context?(ctx) and
+          quotient_fits_in?(x, y, ctx),
+      ensures:
+        in_any_context(ctx, fn -> Decimal.div_rem(decimal(x), decimal(y)) end) ==
+          div_int_and_rem_in(x, y, ctx),
+      proof: ~LEAN"""
+      exact DecimalLaws.div_rem_in_any_context x y ctx requires
+      """
   end
 
   @modes [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up]
@@ -201,6 +223,33 @@ defmodule Decimal.RangeLawsTest do
 
   def increment?(:half_even, _sign, kept, half),
     do: half == :gt or (half == :eq and rem(kept, 2) == 1)
+
+  # The integer part of |x| / |y|, with both aligned at the smaller exponent.
+  def integer_quotient({_sign1, coef1, exp1}, {_sign2, coef2, exp2}) do
+    exp = min(exp1, exp2)
+    div(coef1 * pow10(exp1 - exp), coef2 * pow10(exp2 - exp))
+  end
+
+  # The integer quotient has at most `precision` digits.
+  def quotient_fits_in?(x, y, {precision, _rounding, _emax, _emin}),
+    do: integer_quotient(x, y) < pow10(precision)
+
+  # The integer quotient with exponent 0, as `fit_in/2` fits it to the context:
+  # it overflows when its adjusted exponent is above emax.
+  def div_int_expected_in({sign1, _coef1, _exp1} = x, {sign2, _coef2, _exp2} = y, ctx),
+    do: fit_in({sign1 * sign2, integer_quotient(x, y), 0}, ctx)
+
+  # `div_int/2` and `rem/2`, each run in the context: their results paired, and
+  # the flags either leaves, sorted.
+  def div_int_and_rem_in(x, y, ctx) do
+    {quotient, quotient_flags} =
+      in_any_context(ctx, fn -> Decimal.div_int(decimal(x), decimal(y)) end)
+
+    {remainder, remainder_flags} =
+      in_any_context(ctx, fn -> Decimal.rem(decimal(x), decimal(y)) end)
+
+    {{quotient, remainder}, :lists.usort(quotient_flags ++ remainder_flags)}
+  end
 
   # The result of the function in the default context, and the flags it
   # leaves, sorted.
