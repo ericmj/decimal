@@ -1119,7 +1119,7 @@ defmodule Decimal do
         exact_rem(num1, num2, result, ctx)
 
       :zero ->
-        context(num1, [], false, ctx)
+        zero_quotient_rem(num1, num2, ctx)
 
       {:error, error, reason, num} ->
         error(error, reason, num, ctx)
@@ -1193,7 +1193,7 @@ defmodule Decimal do
 
       :zero ->
         {context(%Decimal{sign: div_sign, coef: 0, exp: 0}, [], false, ctx),
-         context(num1, [], false, ctx)}
+         zero_quotient_rem(num1, num2, ctx)}
 
       {:error, error, reason, num} ->
         error(error, reason, {num, num}, ctx)
@@ -2776,6 +2776,18 @@ defmodule Decimal do
       ctx
     )
   end
+
+  # With a zero quotient the remainder is the dividend, at the smaller of the
+  # two exponents like every other remainder. The dividend is below the
+  # divisor, so scaled to the divisor's exponent its coefficient is below the
+  # divisor's.
+  defp zero_quotient_rem(%Decimal{coef: coef1, exp: exp1} = num1, %Decimal{exp: exp2}, ctx)
+       when exp1 > exp2 do
+    coef = if coef1 == 0, do: 0, else: coef1 * pow10(exp1 - exp2)
+    context(%Decimal{num1 | coef: coef, exp: exp2}, [], false, ctx)
+  end
+
+  defp zero_quotient_rem(num1, _num2, ctx), do: context(num1, [], false, ctx)
 
   defp strip_trailing_zeros(coef, exp) when coef >= @normalize_chunk_pow do
     case Kernel.rem(coef, @normalize_chunk_pow) do
