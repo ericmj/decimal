@@ -1,4 +1,12 @@
-ExUnit.start()
+# Decimal.LibmpdecTest runs operations through CPython's decimal module, which
+# needs python3 with the C implementation, _decimal, built on libmpdec.
+python = System.find_executable("python3")
+
+libmpdec? =
+  python != nil and
+    match?({_, 0}, System.cmd(python, ["-I", "-c", "import _decimal"], stderr_to_stdout: true))
+
+ExUnit.start(exclude: if(libmpdec?, do: [], else: [:libmpdec]))
 
 defmodule TestMacros do
   defmacro d(sign, coef, exp) do
