@@ -44,4 +44,13 @@ jobs:
       - run: mix compile --warnings-as-errors
         if: ${{ matrix.lint }}
 
+      - uses: actions/cache@v4
+        id: dectest
+        with:
+          path: test/dectest
+          key: dectest-${{ hashFiles('test/dectest.sh') }}
+
+      - run: test/dectest.sh
+        if: ${{ steps.dectest.outputs.cache-hit != 'true' }}
+
       - run: mix test
