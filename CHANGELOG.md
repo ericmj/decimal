@@ -138,6 +138,12 @@
   It now always rounds half even, as the General Decimal Arithmetic spec's
   square-root does, and returns `1`.
 
+* Fix `Decimal.div_int/2` and `Decimal.div_rem/2` returning an integer quotient
+  whose adjusted exponent is above the context's `emax` (e.g.
+  `Decimal.div_int(1234567, 1)` with precision 9 and emax 5 returned
+  `1234567`). The quotient now overflows like any other result, returning
+  `Infinity` with `:overflow`, `:inexact` and `:rounded` signalled.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

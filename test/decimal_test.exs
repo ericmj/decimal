@@ -886,6 +886,37 @@ defmodule DecimalTest do
     assert Enum.sort(Context.get().flags) == [:inexact, :overflow, :rounded]
   end
 
+  test "div_int/2 and div_rem/2 overflow a quotient with an adjusted exponent above emax" do
+    Context.with(%Context{precision: 9, emax: 5, emin: -5}, fn ->
+      assert Decimal.div_int(~d"999999", ~d"1") == d(1, 999_999, 0)
+      assert Decimal.div_rem(~d"999999", ~d"1") == {d(1, 999_999, 0), d(1, 0, 0)}
+      assert Context.get().flags == []
+
+      assert Decimal.div_int(~d"1234567", ~d"1") == d(1, :inf, 0)
+      assert Decimal.div_rem(~d"12345678", ~d"7") == {d(1, :inf, 0), d(1, 2, 0)}
+      assert Enum.sort(Context.get().flags) == [:inexact, :overflow, :rounded]
+    end)
+
+    Context.with(%Context{precision: 9, emax: 5, emin: -5, rounding: :down}, fn ->
+      assert Decimal.div_int(~d"-1234567", ~d"1") == d(-1, 999_999_999, -3)
+      assert Decimal.div_rem(~d"1234567.5", ~d"1") == {d(1, 999_999_999, -3), d(1, 5, -1)}
+    end)
+
+    Context.with(%Context{precision: 9, emax: 5, emin: -5, rounding: :floor}, fn ->
+      assert Decimal.div_rem(~d"-1234567", ~d"1") == {d(-1, :inf, 0), d(-1, 0, 0)}
+    end)
+
+    Context.with(%Context{precision: 9, emax: 5, emin: -5}, fn ->
+      assert Decimal.div_rem(~d"1234567.000000001", ~d"1") == {d(1, :inf, 0), d(1, 1, -9)}
+      assert Enum.sort(Context.get().flags) == [:inexact, :overflow, :rounded, :subnormal]
+    end)
+
+    Context.with(%Context{precision: 9, emax: 5, emin: -5, traps: [:rounded]}, fn ->
+      assert_raise Error, fn -> Decimal.div_rem(~d"1234567.000000001", ~d"1") end
+      assert Enum.sort(Context.get().flags) == [:inexact, :overflow, :rounded, :subnormal]
+    end)
+  end
+
   test "integer division with equal exponents preserves the quotient size boundary" do
     for precision <- [1, 2, 8], op <- [:div_int, :rem, :div_rem] do
       boundary = Integer.pow(10, precision)
