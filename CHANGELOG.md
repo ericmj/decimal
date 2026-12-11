@@ -112,6 +112,14 @@
   both are NaN (e.g. `Decimal.max("-NaN", "NaN")` returned `NaN`). They now
   return the first, `-NaN`, as the General Decimal Arithmetic spec defines it.
 
+* Fix `Decimal.normalize/1` not signalling `:rounded` when rounding to the
+  precision drops trailing zeros (e.g.
+  `Decimal.normalize(Decimal.new(Integer.pow(10, 35)))` signalled nothing with
+  the default context), and not signalling `:clamped` for a zero whose
+  exponent is outside the context's range. The context now applies before
+  trailing zeros are stripped, as the General Decimal Arithmetic reduce
+  operation defines it, so these signal `:rounded` and `:clamped`.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements

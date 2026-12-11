@@ -1461,24 +1461,15 @@ defmodule Decimal do
     %{num | exp: 0}
   end
 
-  def normalize(%Decimal{sign: sign, coef: coef, exp: exp} = num) do
-    cond do
-      coef == 0 ->
-        %Decimal{sign: sign, coef: 0, exp: 0}
-
-      # A coefficient that does not end in zero has nothing to strip before
-      # rounding, so the input struct goes to the context as it is.
-      Kernel.rem(coef, 10) != 0 ->
-        num |> context() |> strip_rounded()
-
-      true ->
-        {coef, exp} = strip_trailing_zeros(coef, exp)
-        %Decimal{sign: sign, coef: coef, exp: exp} |> context() |> strip_rounded()
-    end
+  # The context applies to the number as given, so it signals `:rounded` for
+  # trailing zeros that rounding drops and `:clamped` for a zero whose exponent
+  # is out of range. Rounding can also end the coefficient in zeros, as
+  # 10^35 - 1 rounds to 10^33 at exponent 2, and a subnormal value can round
+  # to zero.
+  def normalize(%Decimal{} = num) do
+    num |> context() |> strip_rounded()
   end
 
-  # Rounding to the precision can end the coefficient in zeros, as 10^35 - 1
-  # rounds to 10^33 at exponent 2, and a subnormal value can round to zero.
   defp strip_rounded(%Decimal{coef: coef, exp: exp} = num)
        when is_integer(coef) and Kernel.rem(coef, 10) == 0 do
     {coef, exp} = strip_trailing_zeros(coef, exp)

@@ -1158,6 +1158,33 @@ defmodule DecimalTest do
     end)
   end
 
+  test "normalize/1 applies the context before stripping trailing zeros" do
+    Context.with(%Context{}, fn ->
+      assert Decimal.normalize(Decimal.new(Integer.pow(10, 35))) == d(1, 1, 35)
+      assert Context.get().flags == [:rounded]
+    end)
+
+    Context.with(%Context{precision: 3, emin: -999, emax: 999}, fn ->
+      assert Decimal.normalize(~d"0.100E-999") == d(1, 1, -1000)
+      assert Context.get().flags == [:subnormal, :rounded]
+    end)
+
+    Context.with(%Context{precision: 3, emin: -999, emax: 999}, fn ->
+      assert Decimal.normalize(~d"-0.100E-999") == d(-1, 1, -1000)
+      assert Context.get().flags == [:subnormal, :rounded]
+    end)
+
+    Context.with(%Context{precision: 9, emin: -999, emax: 999}, fn ->
+      assert Decimal.normalize(%Decimal{sign: 1, coef: 0, exp: -2000}) == d(1, 0, 0)
+      assert Context.get().flags == [:clamped]
+    end)
+
+    Context.with(%Context{precision: 9, emin: -999, emax: 999}, fn ->
+      assert Decimal.normalize(%Decimal{sign: -1, coef: 0, exp: 2000}) == d(-1, 0, 0)
+      assert Context.get().flags == [:clamped]
+    end)
+  end
+
   test "normalize/1 strips many trailing zeros without expansion" do
     coef = :erlang.binary_to_integer("123" <> String.duplicate("0", 5_000))
     assert Decimal.normalize(%Decimal{sign: 1, coef: coef, exp: 0}) == d(1, 123, 5_000)
