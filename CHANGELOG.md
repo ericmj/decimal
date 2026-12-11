@@ -133,6 +133,11 @@
   raised `Decimal.Error` when `:inexact` was trapped). It now signals only
   `:rounded`, as the General Decimal Arithmetic spec defines it.
 
+* Fix `Decimal.sqrt/1` rounding its result with the context's rounding mode
+  (e.g. `Decimal.sqrt(2)` with precision 1 and rounding `:up` returned `2`).
+  It now always rounds half even, as the General Decimal Arithmetic spec's
+  square-root does, and returns `1`.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
