@@ -1031,12 +1031,24 @@ defmodule DecimalTest do
   end
 
   test "negate/1" do
-    assert Decimal.negate(~d"0") == d(-1, 0, 0)
     assert Decimal.negate(~d"1") == d(-1, 1, 0)
     assert Decimal.negate(~d"-1") == d(1, 1, 0)
 
     assert Decimal.negate(~d"inf") == d(-1, :inf, 0)
     assert Decimal.negate(~d"nan") == d(1, :NaN, 0)
+  end
+
+  test "negate/1 of zero" do
+    assert Decimal.negate(~d"0") == d(1, 0, 0)
+    assert Decimal.negate(~d"-0") == d(1, 0, 0)
+    assert Decimal.negate(~d"0.00") == d(1, 0, -2)
+    assert Decimal.negate(~d"-0E+3") == d(1, 0, 3)
+
+    Context.with(%Context{rounding: :floor}, fn ->
+      assert Decimal.negate(~d"0") == d(-1, 0, 0)
+      assert Decimal.negate(~d"-0") == d(1, 0, 0)
+      assert Decimal.negate(~d"0.00") == d(-1, 0, -2)
+    end)
   end
 
   test "apply_context/1" do
