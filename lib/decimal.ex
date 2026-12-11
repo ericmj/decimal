@@ -1318,6 +1318,12 @@ defmodule Decimal do
   doc_since("1.9.0")
   @spec negate(decimal) :: t
   def negate(%Decimal{coef: :NaN} = num), do: num
+
+  def negate(%Decimal{coef: 0, sign: sign} = num) do
+    sign = if Context.get().rounding == :floor, do: -sign, else: 1
+    context(%{num | sign: sign})
+  end
+
   def negate(%Decimal{sign: sign} = num), do: context(%{num | sign: -sign})
   def negate(num), do: negate(decimal(num))
 

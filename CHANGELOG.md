@@ -97,6 +97,11 @@
   `Decimal.abs(Decimal.new("-NaN"))` returned `NaN`). A NaN is now returned
   with its own sign, as the General Decimal Arithmetic spec defines it.
 
+* Fix `Decimal.negate/1` flipping the sign of a zero (e.g. `Decimal.negate(0)`
+  returned `-0`). The result is now `0`, as the General Decimal Arithmetic
+  spec's minus computes `0 - x`. With `:floor` rounding, `Decimal.negate(0)`
+  still returns `-0`.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
