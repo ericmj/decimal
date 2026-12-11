@@ -959,11 +959,17 @@ defmodule Decimal do
     %{num1 | sign: sign}
   end
 
+  # A finite number divided by ±Infinity is zero at etiny, the smallest
+  # exponent the context allows. Without an emin there is no etiny, and the
+  # zero takes the exponent the operands give it.
   def div(%Decimal{sign: sign1, exp: exp1}, %Decimal{sign: sign2, coef: :inf, exp: exp2}) do
     sign = if sign1 == sign2, do: 1, else: -1
-    # TODO: Subnormal
-    # exponent?
-    context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2})
+    ctx = Context.get()
+
+    case ctx.emin do
+      :infinity -> context(%Decimal{sign: sign, coef: 0, exp: exp1 - exp2}, [], false, ctx)
+      _emin -> context(%Decimal{sign: sign, coef: 0, exp: etiny(ctx)}, [:clamped], false, ctx)
+    end
   end
 
   def div(%Decimal{coef: 0}, %Decimal{coef: 0}),
@@ -2647,11 +2653,10 @@ defmodule Decimal do
   # Computes `precision + 1` quotient digits with a single native division:
   # given `coef2 <= coef1 < 10 * coef2`, the scaled quotient always has
   # exactly `precision + 1` digits. An exact quotient strips the trailing
-  # zeros the scaling introduced — but never below a non-negative final
-  # adjust, and only when a non-negative adjust is reachable at all —
-  # matching the exit conditions of the digit-at-a-time loop this replaces
-  # (including the loop's inexact-shaped signals for exact quotients whose
-  # adjust stays negative).
+  # zeros the scaling introduced, but never below a non-negative final
+  # adjust, and only when a non-negative adjust is reachable at all. An exact
+  # quotient whose adjust stays negative keeps all `precision + 1` digits,
+  # and rounding them to the precision signals what it drops.
   #
   # The same invariant pins the quotient's digit count to `precision + 1`, so
   # it is returned for rounding to use instead of counting the digits of a
@@ -2670,7 +2675,7 @@ defmodule Decimal do
         {coef, adjust + precision, rem, [:inexact, :rounded], precision + 1}
 
       adjust + precision < 0 ->
-        {coef, adjust + precision, 0, [:inexact, :rounded], precision + 1}
+        {coef, adjust + precision, 0, [], precision + 1}
 
       true ->
         {stripped, zeros} = strip_trailing_zeros(coef, 0)

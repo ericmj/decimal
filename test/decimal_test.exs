@@ -703,7 +703,7 @@ defmodule DecimalTest do
     assert Decimal.div(~d"nan", ~d"2") == d(1, :NaN, 0)
 
     assert Decimal.div(~d"-inf", ~d"-2") == d(1, :inf, 0)
-    assert Decimal.div(~d"5", ~d"-inf") == d(-1, 0, 0)
+    assert Decimal.div(~d"5", ~d"-inf") == d(-1, 0, -6176)
 
     assert_raise Error, fn ->
       Decimal.div(~d"inf", ~d"inf")
@@ -716,6 +716,21 @@ defmodule DecimalTest do
     assert_raise Error, "division_by_zero", fn ->
       Decimal.div(~d"1", ~d"0")
     end
+  end
+
+  test "div/2 of a finite number by infinity is zero at etiny" do
+    Context.with(%Context{precision: 9, emin: -99, emax: 99}, fn ->
+      assert Decimal.div(~d"-1.5E+3", ~d"inf") == d(-1, 0, -107)
+      assert Decimal.div(~d"0", ~d"inf") == d(1, 0, -107)
+      assert Decimal.div(~d"1E+50", ~d"-inf") == d(-1, 0, -107)
+      assert Context.get().flags == [:clamped]
+    end)
+
+    Context.with(%Context{precision: 9, emin: :infinity}, fn ->
+      assert Decimal.div(~d"5", ~d"-inf") == d(-1, 0, 0)
+      assert Decimal.div(~d"1E-5", ~d"inf") == d(1, 0, -5)
+      assert Context.get().flags == []
+    end)
   end
 
   test "div/2 carries the remainder as a sticky bit when rounding" do
@@ -2328,15 +2343,26 @@ defmodule DecimalTest do
   test "div/2 exact quotient wider than precision keeps precision digits and signals" do
     pow10 = fn n -> String.to_integer("1" <> String.duplicate("0", n)) end
 
-    # 10^40 / 1 is exact, but the quotient cannot be represented with a
-    # non-negative adjust at precision 34; the result is clamped to 34
-    # significant digits with a raised exponent, and :inexact/:rounded are
-    # signalled (longstanding behavior of the digit-at-a-time division loop).
-    assert Decimal.div(Decimal.new(1, pow10.(40), 0), ~d"1") == d(1, pow10.(33), 7)
+    # 10^40 / 1 is exact, but the quotient has more digits than precision 34,
+    # so it is rounded to 34 significant digits with a raised exponent. The
+    # digits rounded off are zeros, so only :rounded is signalled.
+    Context.with(%Context{}, fn ->
+      assert Decimal.div(Decimal.new(1, pow10.(40), 0), ~d"1") == d(1, pow10.(33), 7)
+      assert Context.get().flags == [:rounded]
+    end)
+  end
 
-    flags = Context.get().flags
-    assert :inexact in flags
-    assert :rounded in flags
+  test "div/2 signals :inexact for an exact quotient wider than precision only when it loses digits" do
+    Context.with(%Context{precision: 9, traps: [:inexact]}, fn ->
+      assert Decimal.div(~d"12345678000", ~d"1") == d(1, 123_456_780, 2)
+      assert Decimal.div(~d"-1234567890000", ~d"10") == d(-1, 123_456_789, 3)
+      assert Context.get().flags == [:rounded]
+    end)
+
+    Context.with(%Context{precision: 9}, fn ->
+      assert Decimal.div(~d"12345678910", ~d"1") == d(1, 123_456_789, 2)
+      assert :inexact in Context.get().flags
+    end)
   end
 
   test "div_int/2, rem/2 and div_rem/2 quotient size limit" do
