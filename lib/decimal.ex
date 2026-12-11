@@ -1223,9 +1223,11 @@ defmodule Decimal do
 
   """
   @spec max(decimal, decimal) :: t
-  def max(%Decimal{coef: :NaN}, %Decimal{} = num2), do: num2
+  def max(%Decimal{coef: :NaN} = num1, %Decimal{coef: :NaN}), do: num1
 
-  def max(%Decimal{} = num1, %Decimal{coef: :NaN}), do: num1
+  def max(%Decimal{coef: :NaN}, %Decimal{} = num2), do: context(num2)
+
+  def max(%Decimal{} = num1, %Decimal{coef: :NaN}), do: context(num1)
 
   def max(%Decimal{sign: sign1, exp: exp1} = num1, %Decimal{sign: sign2, exp: exp2} = num2) do
     case compare(num1, num2) do
@@ -1272,9 +1274,11 @@ defmodule Decimal do
 
   """
   @spec min(decimal, decimal) :: t
-  def min(%Decimal{coef: :NaN}, %Decimal{} = num2), do: num2
+  def min(%Decimal{coef: :NaN} = num1, %Decimal{coef: :NaN}), do: num1
 
-  def min(%Decimal{} = num1, %Decimal{coef: :NaN}), do: num1
+  def min(%Decimal{coef: :NaN}, %Decimal{} = num2), do: context(num2)
+
+  def min(%Decimal{} = num1, %Decimal{coef: :NaN}), do: context(num1)
 
   def min(%Decimal{sign: sign1, exp: exp1} = num1, %Decimal{sign: sign2, exp: exp2} = num2) do
     case compare(num1, num2) do
