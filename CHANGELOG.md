@@ -1,6 +1,18 @@
 # CHANGELOG
 
-## Unreleased
+## v3.2.1 (2026-12-11)
+
+### Security
+
+* Fix `Decimal.parse/2`, `Decimal.new/2` and `Decimal.cast/2` raising
+  `SystemLimitError` on a number within the default limits whose fraction
+  starts with more than a million zeros, such as
+  `"0." <> String.duplicate("0", 1_262_575) <> "123456789012345678e1262593"`.
+  Parsing such a number computed a power of ten as long as the fraction, and
+  formatting the exception with its stacktrace took about 23 seconds of CPU
+  time on OTP 27 and 28. Only v3.2.0 is affected. This is a fix for
+  **CVE-2026-137152** (GitHub advisory
+  [GHSA-qmqp-j3wm-3563](https://github.com/ericmj/decimal/security/advisories/GHSA-qmqp-j3wm-3563)).
 
 ### Enhancements
 
@@ -16,6 +28,7 @@
   values with a positive exponent (e.g. `Decimal.new("1E+43")`). Trailing
   zeros of an integer written without a fraction no longer count toward
   `:max_digits`; they count toward the exponent.
+
 * Fix `Decimal.to_string/2` raising `ArgumentError` for the `:xsd` output of
   the largest values accepted by `Decimal.parse/1` (e.g.
   `Decimal.new("1234567890123456789012345678901234E6144")`). The `:xsd` form
