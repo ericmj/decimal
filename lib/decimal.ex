@@ -1223,7 +1223,7 @@ defmodule Decimal do
 
   """
   @spec max(decimal, decimal) :: t
-  def max(%Decimal{coef: :NaN}, %Decimal{coef: :NaN} = num2), do: num2
+  def max(%Decimal{coef: :NaN} = num1, %Decimal{coef: :NaN}), do: num1
 
   def max(%Decimal{coef: :NaN}, %Decimal{} = num2), do: context(num2)
 
@@ -1274,7 +1274,7 @@ defmodule Decimal do
 
   """
   @spec min(decimal, decimal) :: t
-  def min(%Decimal{coef: :NaN}, %Decimal{coef: :NaN} = num2), do: num2
+  def min(%Decimal{coef: :NaN} = num1, %Decimal{coef: :NaN}), do: num1
 
   def min(%Decimal{coef: :NaN}, %Decimal{} = num2), do: context(num2)
 

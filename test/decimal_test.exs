@@ -1009,6 +1009,8 @@ defmodule DecimalTest do
 
     assert Decimal.max(~d"nan", ~d"1") == d(1, 1, 0)
     assert Decimal.max(~d"2", ~d"nan") == d(1, 2, 0)
+    assert Decimal.max(~d"-nan", ~d"nan") == d(-1, :NaN, 0)
+    assert Decimal.max(~d"nan", ~d"-nan") == d(1, :NaN, 0)
 
     Context.with(%Context{precision: 3}, fn ->
       assert Decimal.max(~d"nan", ~d"1.2345") == d(1, 123, -2)
@@ -1034,6 +1036,8 @@ defmodule DecimalTest do
 
     assert Decimal.min(~d"nan", ~d"1") == d(1, 1, 0)
     assert Decimal.min(~d"2", ~d"nan") == d(1, 2, 0)
+    assert Decimal.min(~d"-nan", ~d"nan") == d(-1, :NaN, 0)
+    assert Decimal.min(~d"nan", ~d"-nan") == d(1, :NaN, 0)
 
     Context.with(%Context{precision: 3}, fn ->
       assert Decimal.min(~d"nan", ~d"1.2345") == d(1, 123, -2)

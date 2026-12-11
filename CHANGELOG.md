@@ -108,6 +108,10 @@
   context, with its flags, as it is when neither operand is NaN: `1.23`, with
   `:inexact` and `:rounded`.
 
+* Fix `Decimal.max/2` and `Decimal.min/2` returning the second operand when
+  both are NaN (e.g. `Decimal.max("-NaN", "NaN")` returned `NaN`). They now
+  return the first, `-NaN`, as the General Decimal Arithmetic spec defines it.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
