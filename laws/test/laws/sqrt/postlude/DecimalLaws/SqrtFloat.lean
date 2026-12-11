@@ -116,10 +116,8 @@ theorem fl_mul_spec (x y : FiniteFloat) (hx : x.negative = false) (hy : y.negati
     ∃ p : FiniteFloat, x.mul y = some p ∧ p.negative = false ∧
       (2 ^ 53 - 1) * (x.magnitude * y.magnitude) ≤ 2 ^ 53 * p.magnitude ∧
       2 ^ 53 * p.magnitude ≤ (2 ^ 53 + 1) * (x.magnitude * y.magnitude) := by
-  have h1023 : ((2 ^ 250 : Nat) : Rat) < 2 ^ 1023 := by
-    rw [rat_two_pow 1023]
-    exact Rat.natCast_lt_natCast.mpr (Nat.pow_lt_pow_right (by decide) (by decide))
-  obtain ⟨p, hp⟩ := fl_some (FiniteFloat.mul_isSome_of_lt x y (Std.lt_of_le_of_lt hi h1023))
+  have bound : ((2 ^ 250 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
+  obtain ⟨p, hp⟩ := fl_some (FiniteFloat.mul_isSome_of_lt x y (Std.lt_of_le_of_lt hi bound))
   have tiny := fl_tiny
   obtain ⟨b1, b2, hn⟩ := FiniteFloat.mul_bounds hp (by grind)
   refine ⟨p, hp, by rw [hn, hx, hy]; rfl, b1, b2⟩
@@ -284,8 +282,9 @@ theorem fl_int_one (N : Nat) (h1 : 1 ≤ N) (h2 : N ≤ 2 ^ 249) :
     ∃ p : FiniteFloat, Erlang.erlang.«*/2» (.integer N) (.float ⟨false, 1023, 0⟩) = .ok (.float p) ∧
       p.negative = false ∧ (2 ^ 53 - 1) * (N : Rat) ≤ 2 ^ 53 * p.magnitude ∧
       p.magnitude ≤ ((2 ^ 250 : Nat) : Rat) ∧ (N ≤ 2 ^ 53 → p.magnitude = N) := by
+  have bound : ((2 ^ 249 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
   obtain ⟨x, hx⟩ := fl_some (FiniteFloat.ofInt_isSome (N : Int)
-    (by simp only [Int.natAbs_natCast]; exact Nat.lt_of_le_of_lt h2 (Nat.pow_lt_pow_right (by decide) (by decide))))
+    (by simp only [Int.natAbs_natCast]; exact Std.lt_of_le_of_lt (Rat.natCast_le_natCast.mpr h2) bound))
   obtain ⟨b1, b2, hn⟩ := FiniteFloat.ofInt_bounds hx
   have xn : x.negative = false := by rw [hn]; simp
   simp only [Int.natAbs_natCast] at b1 b2

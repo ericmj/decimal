@@ -288,9 +288,9 @@ theorem fp_mul_code (c : Nat) (c1 : 1 ≤ c) (c53 : c ≤ 2 ^ 53) (P : FiniteFlo
   obtain ⟨cf, hcf, cn, hcv⟩ := fp_ofInt c c1 c53
   have le : c * 10 ^ k ≤ 2 ^ 53 * 10 ^ 22 :=
     Nat.mul_le_mul c53 (Nat.pow_le_pow_right (by decide) hk)
-  have small : cf.magnitude * P.magnitude < 2 ^ 1023 := by
+  have small : cf.magnitude * P.magnitude < 2 ^ 1024 - 2 ^ 970 := by
     rw [← fp_toRat cf cn, ← fp_toRat P Pn, hcv, hP, ← Rat.natCast_mul]
-    have b : ((2 ^ 53 * 10 ^ 22 : Nat) : Rat) < 2 ^ 1023 := by decide +kernel
+    have b : ((2 ^ 53 * 10 ^ 22 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
     exact Std.lt_of_le_of_lt (Rat.natCast_le_natCast.mpr le) b
   obtain ⟨v, hv⟩ := fp_some (FiniteFloat.mul_isSome_of_lt cf P small)
   refine ⟨v, ?_, ?_⟩
@@ -310,13 +310,14 @@ theorem fp_div_code (c : Nat) (c1 : 1 ≤ c) (c53 : c ≤ 2 ^ 53) (P : FiniteFlo
   have D1 : (1 : Rat) ≤ ((10 ^ k : Nat) : Rat) :=
     Rat.natCast_le_natCast.mpr (Nat.one_le_iff_ne_zero.mpr (Nat.pos_iff_ne_zero.mp (Nat.pow_pos (by decide))))
   have nz : P.toRat ≠ 0 := by rw [hP]; intro z; rw [z] at D1; exact absurd D1 (by decide)
-  have small : cf.magnitude < 2 ^ 1023 * P.magnitude := by
+  have small : cf.magnitude < (2 ^ 1024 - 2 ^ 970) * P.magnitude := by
     rw [← fp_toRat cf cn, ← fp_toRat P Pn, hcv, hP]
-    have b : ((2 ^ 53 : Nat) : Rat) < 2 ^ 1023 := by decide +kernel
+    have b : ((2 ^ 53 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
     have c' : (c : Rat) ≤ ((2 ^ 53 : Nat) : Rat) := Rat.natCast_le_natCast.mpr c53
-    have : (2 : Rat) ^ 1023 * 1 ≤ 2 ^ 1023 * ((10 ^ k : Nat) : Rat) :=
-      Rat.mul_le_mul_of_nonneg_left D1 (Rat.le_of_lt (Rat.pow_pos (by decide)))
-    generalize (2 : Rat) ^ 1023 = B at *
+    have pos : (0 : Rat) ≤ 2 ^ 1024 - 2 ^ 970 := by decide +kernel
+    have : ((2 : Rat) ^ 1024 - 2 ^ 970) * 1 ≤ (2 ^ 1024 - 2 ^ 970) * ((10 ^ k : Nat) : Rat) :=
+      Rat.mul_le_mul_of_nonneg_left D1 pos
+    generalize (2 : Rat) ^ 1024 - 2 ^ 970 = B at *
     generalize ((2 ^ 53 : Nat) : Rat) = A at *
     grind
   obtain ⟨v, hv⟩ := fp_some (FiniteFloat.div_isSome_of_lt cf P nz small)
