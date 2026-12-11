@@ -336,7 +336,8 @@ defmodule Decimal do
   end
 
   @doc """
-  The absolute value of given number. Sets the number's sign to positive.
+  The absolute value of given number. Sets the number's sign to positive. A NaN
+  keeps its sign.
 
   ## Examples
 
@@ -351,7 +352,7 @@ defmodule Decimal do
 
   """
   @spec abs(t) :: t
-  def abs(%Decimal{coef: :NaN} = num), do: %{num | sign: 1}
+  def abs(%Decimal{coef: :NaN} = num), do: num
   def abs(%Decimal{} = num), do: context(%{num | sign: 1})
 
   @doc """

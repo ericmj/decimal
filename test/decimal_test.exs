@@ -380,6 +380,7 @@ defmodule DecimalTest do
     assert Decimal.abs(~d"-42e-42") == d(1, 42, -42)
     assert Decimal.abs(~d"-inf") == d(1, :inf, 0)
     assert Decimal.abs(~d"nan") == d(1, :NaN, 0)
+    assert Decimal.abs(~d"-nan") == d(-1, :NaN, 0)
   end
 
   test "add/2" do
