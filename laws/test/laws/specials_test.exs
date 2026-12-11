@@ -17,6 +17,8 @@ defmodule Decimal.SpecialsLawsTest do
       "shared/common",
       "shared/digits",
       "shared/context",
+      "shared/context4",
+      "shared/context1",
       "shared/finite",
       "specials/postlude"
     ]
@@ -56,12 +58,19 @@ defmodule Decimal.SpecialsLawsTest do
     law nan_max_min(s, x),
       requires: s in [1, -1] and finite?(x),
       ensures:
-        Decimal.max(nan(s), decimal(x)) == decimal(x) and
-          Decimal.max(decimal(x), nan(s)) == decimal(x) and
-          Decimal.min(nan(s), decimal(x)) == decimal(x) and
-          Decimal.min(decimal(x), nan(s)) == decimal(x),
+        Decimal.max(nan(s), decimal(x)) == Decimal.apply_context(decimal(x)) and
+          Decimal.max(decimal(x), nan(s)) == Decimal.apply_context(decimal(x)) and
+          Decimal.min(nan(s), decimal(x)) == Decimal.apply_context(decimal(x)) and
+          Decimal.min(decimal(x), nan(s)) == Decimal.apply_context(decimal(x)),
       proof: ~LEAN"""
       exact DecimalLaws.nan_max_min s x requires
+      """
+
+    law nan_nan_max_min(s, t),
+      requires: s in [1, -1] and t in [1, -1],
+      ensures: Decimal.max(nan(s), nan(t)) == nan(s) and Decimal.min(nan(s), nan(t)) == nan(s),
+      proof: ~LEAN"""
+      exact DecimalLaws.nan_nan_max_min s t requires
       """
 
     law infinity_add(s, x),
@@ -125,7 +134,7 @@ defmodule Decimal.SpecialsLawsTest do
       requires: s in [1, -1],
       ensures:
         Decimal.negate(nan(s)) == nan(s) and Decimal.negate(infinity(s)) == infinity(-s) and
-          Decimal.abs(infinity(s)) == infinity(1) and Decimal.abs(nan(s)) == nan(1) and
+          Decimal.abs(infinity(s)) == infinity(1) and Decimal.abs(nan(s)) == nan(s) and
           not Decimal.positive?(nan(s)) and not Decimal.negative?(nan(s)) and
           Decimal.positive?(infinity(1)) and Decimal.negative?(infinity(-1)),
       proof: ~LEAN"""

@@ -2,6 +2,7 @@ module
 
 public import Lynx
 public import DecimalLaws.Common
+public import DecimalLaws.Context1
 public import DecimalLaws.Ctx5
 public import DecimalLaws.Finite
 public import Elixir.Decimal
@@ -26,6 +27,12 @@ coefficient `k + 1`. The dispatched functions take one level of call depth to
 match their clauses, so the laws are proven at every depth from 1. `sub/2` takes
 one more level to call `add/2`, with the sign of a finite subtrahend flipped and
 a NaN subtrahend as is, so `nan_sub` is proven at every depth from 2.
+
+`max/2` and `min/2` return the first of two NaNs, and with one NaN operand they
+return the other operand passed through `context/1`. `apply_context/1` calls
+`context/1` directly, one call level above the one `max/2` and `min/2` call it
+from, so `nan_max_min` needs the value `context/1` returns at every dispatcher
+(`ctx1_writes_all`).
 
 `negate/1` and `abs/1` pass an infinity to `context/1`, which reads the context
 from the process dictionary and returns the infinity unchanged without
@@ -110,23 +117,104 @@ theorem div_nan_r (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
 
 theorem max_nan_l (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
     (hm : «nan/1» s = .ok m) :
-    «max/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) m (dec t c e) = .ok (dec t c e) := by
+    «max/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) m (dec t c e) =
+      «context/1» (Dispatcher.ofTable Erlang.program.fun_table n) (dec t c e) := by
   sp_clause «max/2» hm
 
 theorem max_nan_r (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
     (hm : «nan/1» s = .ok m) :
-    «max/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec t c e) m = .ok (dec t c e) := by
+    «max/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec t c e) m =
+      «context/1» (Dispatcher.ofTable Erlang.program.fun_table n) (dec t c e) := by
   sp_clause «max/2» hm
 
 theorem min_nan_l (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
     (hm : «nan/1» s = .ok m) :
-    «min/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) m (dec t c e) = .ok (dec t c e) := by
+    «min/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) m (dec t c e) =
+      «context/1» (Dispatcher.ofTable Erlang.program.fun_table n) (dec t c e) := by
   sp_clause «min/2» hm
 
 theorem min_nan_r (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
     (hm : «nan/1» s = .ok m) :
-    «min/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec t c e) m = .ok (dec t c e) := by
+    «min/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec t c e) m =
+      «context/1» (Dispatcher.ofTable Erlang.program.fun_table n) (dec t c e) := by
   sp_clause «min/2» hm
+
+theorem max_nan_nan (n : Nat) (s s' m m' : Term) (hm : «nan/1» s = .ok m) (hm' : «nan/1» s' = .ok m') :
+    «max/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) m m' = .ok m := by
+  simp only [«nan/1», pure, Except.pure, Except.ok.injEq] at hm'
+  subst hm'
+  sp_clause «max/2» hm
+
+theorem min_nan_nan (n : Nat) (s s' m m' : Term) (hm : «nan/1» s = .ok m) (hm' : «nan/1» s' = .ok m') :
+    «min/2» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) m m' = .ok m := by
+  simp only [«nan/1», pure, Except.pure, Except.ok.injEq] at hm'
+  subst hm'
+  sp_clause «min/2» hm
+
+theorem apply_context_dec (d : Dispatcher) (t : Int) (c : Nat) (e : Int) :
+    «apply_context/1» d (dec t c e) = «context/1» d (dec t c e) := by
+  rw [«apply_context/1»]
+  dl_maps
+
+/-- `context/1` of a finite decimal returns one value at every dispatcher. This is
+`ctx4_writes_all` of `shared/rounded` without a sticky bit, which this group
+can't import because it needs helpers its laws don't translate. -/
+theorem ctx1_writes_all (s : Int) (c : Nat) (e : Int) :
+    ∃ v : Term, ∀ d : Dispatcher, Writes («context/1» d (dec s c e)) v := by
+  suffices h : ∃ v : Term, ∀ (d : Dispatcher) (G : List String),
+      Writes («context/4» d (dec s c e) .nil (.atom "false") (ctxF (atoms G))) v by
+    obtain ⟨v, hv⟩ := h
+    exact ⟨v, fun d => context1_writes4 d _ v (hv d)⟩
+  by_cases c0 : c = 0
+  · subst c0
+    obtain ⟨R, ES, hES, hx, -⟩ := exponent_limits_ok s 0 e 1 .nil s 0 e false
+    obtain ⟨S, hS, hm⟩ := merge_signals_ok [] ES (Or.inl rfl) hES
+    refine ⟨R, fun d G => ?_⟩
+    simp only [boolT_false, Int.natCast_zero, Int.natCast_one] at hx hm
+    simp only [«context/4», ctx_keys_struct, «context/5», Int.natCast_zero, dec_keys_coef,
+      Term.atom.injEq, String.reduceEq, imp_self, exponent_limits_flags, hx, ofExcept_ok_bind]
+    simp only [atoms_nil] at hm
+    simp only [hm, ofExcept_ok_bind]
+    exact handle_error_finish d S G hS R _ rfl
+  · have c0' : (c : Int) ≠ 0 := by omega
+    have rband (a b : Bool) :
+        (Result.ok (boolT a) : Result Term).andAlso (Result.ok (boolT b)) = Result.ok (boolT (a && b)) := by
+      cases a <;> cases b <;> rfl
+    by_cases fits : (ndig c : Int) ≤ 34 ∧ ¬ (6144 < e + ndig c - 1) ∧ ¬ (e + ndig c - 1 < -6143)
+    · refine ⟨dec s c e, fun d G => ?_⟩
+      simp only [«context/4», ctx_keys_struct, «context/5», dec_keys_coef, Term.atom.injEq, String.reduceEq,
+        imp_self]
+      split
+      · rename_i heq; simp at heq; omega
+      · simp only [dec_keys3, Result.guard_eq, Result.tryWith_ok, Term.isMember,
+          atom_equalExact, String.reduceEq, decide_false, decide_true, Bool.false_eq_true, ite_false,
+          ite_true, coef_length_nat, Result.ofExcept_ok, rok_bind, Erlang.erlang.«+/2_integers»,
+          Erlang.erlang.«-/2_integers», ctx_keys_precision, ctx_keys_emax, ctx_keys_emin, Result.pure_eq_ok,
+          cmp_le, above_emax_int, below_emin_int, not_bool, ctx_keys_rounding, rband]
+        simp only [fits, decide_true, decide_false, Bool.not_false, Bool.and_self, boolT]
+        exact writes_ok _
+    · obtain ⟨q, e', PS, dg, hq, hPS, hp, -⟩ :=
+        precision_ok s c e (.integer (ndig c)) (ndig c) (Or.inr ⟨rfl, rfl⟩) false
+      obtain ⟨qn, rfl⟩ := Int.eq_ofNat_of_zero_le hq
+      obtain ⟨R, ES, hES, hx, -⟩ := exponent_limits_ok s qn e' dg .nil s c e false
+      obtain ⟨S, hS, hm⟩ := merge_signals_ok PS ES hPS hES
+      refine ⟨R, fun d G => ?_⟩
+      have nf : (decide ((ndig c : Int) ≤ 34) && !decide (6144 < e + ndig c - 1) &&
+          !decide (e + ndig c - 1 < -6143)) = false := by
+        by_cases h1 : (ndig c : Int) ≤ 34 <;> by_cases h2 : (6144 : Int) < e + ndig c - 1 <;>
+          by_cases h3 : e + ndig c - 1 < (-6143 : Int) <;> simp [h1, h2, h3] <;> omega
+      simp only [boolT_false] at hp hx
+      simp only [«context/4», ctx_keys_struct, «context/5», dec_keys_coef, Term.atom.injEq, String.reduceEq,
+        imp_self]
+      split
+      · rename_i heq; simp at heq; omega
+      · simp only [dec_keys3, Result.guard_eq, Result.tryWith_ok, Term.isMember,
+          atom_equalExact, String.reduceEq, decide_false, decide_true, Bool.false_eq_true, ite_false,
+          ite_true, coef_length_nat, Result.ofExcept_ok, rok_bind, Erlang.erlang.«+/2_integers»,
+          Erlang.erlang.«-/2_integers», ctx_keys_precision, ctx_keys_emax, ctx_keys_emin, Result.pure_eq_ok,
+          cmp_le, above_emax_int, below_emin_int, not_bool, ctx_keys_rounding, rband, nf, boolT_false]
+        simp only [hp, ofExcept_ok_bind, exponent_limits_flags, hx, hm]
+        exact handle_error_finish d S G hS R _ rfl
 
 theorem add_inf_l (n : Nat) (s : Term) (t : Int) (c : Nat) (e : Int) (m : Term)
     (hm : «infinity/1» s = .ok m) :
@@ -263,15 +351,41 @@ theorem nan_div (s x : Term) (requires : «nan_div:requires/2» s x = .ok Term.t
   obtain ⟨m, hm⟩ : ∃ m, «nan/1» s = .ok m := ⟨_, rfl⟩
   sp_close «nan_div:ensures/2» [hm, div_nan_l n s t c e m hm, div_nan_r n s t c e m hm]
 
+/-- `andalso` of a left operand that returns `true` returns what its right operand returns. -/
+theorem writes_andAlso {l r : Result Term} {v : Term} (b : Bool) (hl : Writes l Term.true) (hr : Writes r v) :
+    Writes (Result.andAlso l r b) v :=
+  writes_bind hl hr
+
 theorem nan_max_min (s x : Term) (requires : «nan_max_min:requires/2» s x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «nan_max_min:ensures/2» Erlang.program.fun_table depth s x) =
         Lynx.Outcome.ok Term.true := by
   obtain ⟨-, t, c, e, -, rfl⟩ := specials_spec requires
+  obtain ⟨v, hv⟩ := ctx1_writes_all t c e
   refine from_depth_one fun n => ?_
   obtain ⟨m, hm⟩ : ∃ m, «nan/1» s = .ok m := ⟨_, rfl⟩
-  sp_close «nan_max_min:ensures/2» [hm, max_nan_l n s t c e m hm, max_nan_r n s t c e m hm,
-    min_nan_l n s t c e m hm, min_nan_r n s t c e m hm]
+  have eq : Writes («context/1» (Dispatcher.ofTable Erlang.program.fun_table n) (dec t c e) >>= fun a =>
+      «context/1» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec t c e) >>= fun b =>
+        Result.ofExcept (Erlang.erlang.«==/2» a b)) Term.true := by
+    refine writes_bind (hv _) (writes_bind (hv _) ?_)
+    simp only [Erlang.erlang.«==/2_self», Result.ofExcept_ok]
+    exact writes_ok _
+  apply seq_writes
+  simp only [Lynx.apply_eq, «nan_max_min:ensures/2», hm, decimal_tuple, Lynx.Result.ofExcept_ok,
+    Lynx.Result.ok_bind, max_nan_l n s t c e m hm, max_nan_r n s t c e m hm, min_nan_l n s t c e m hm,
+    min_nan_r n s t c e m hm, apply_context_dec]
+  refine writes_bind (hv _) (writes_bind (hv _) ?_)
+  simp only [Erlang.erlang.«==/2_self», Lynx.Result.ofExcept_ok, Term.true, rand_true]
+  exact writes_andAlso _ (writes_andAlso _ eq eq) eq
+
+theorem nan_nan_max_min (s t : Term) (_requires : «nan_nan_max_min:requires/2» s t = .ok Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «nan_nan_max_min:ensures/2» Erlang.program.fun_table depth s t) =
+        Lynx.Outcome.ok Term.true := by
+  refine from_depth_one fun n => ?_
+  obtain ⟨m, hm⟩ : ∃ m, «nan/1» s = .ok m := ⟨_, rfl⟩
+  obtain ⟨p, hp⟩ : ∃ p, «nan/1» t = .ok p := ⟨_, rfl⟩
+  sp_close «nan_nan_max_min:ensures/2» [hm, hp, max_nan_nan n s t m p hm hp, min_nan_nan n s t m p hm hp]
 
 theorem infinity_add (s x : Term) (requires : «infinity_add:requires/2» s x = .ok Term.true) :
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
@@ -425,20 +539,9 @@ theorem special_predicates (s x : Term) (requires : «special_predicates:require
     nan_nan s m hm, nan_inf s p hp, nan_dec, inf_inf s p hp, inf_nan s m hm, inf_dec, integer_nan n s m hm,
     integer_inf n s p hp, Erlang.erlang.«not/1», Term.true, Term.false, Lynx.Except.andAlso_true]
 
-/-- `andalso` of a left operand that returns `true` returns what its right operand returns. -/
-theorem writes_andAlso {l r : Result Term} {v : Term} (b : Bool) (hl : Writes l Term.true) (hr : Writes r v) :
-    Writes (Result.andAlso l r b) v :=
-  writes_bind hl hr
-
 theorem update_sign_inf (s v m m' : Term) (hm : «infinity/1» s = .ok m) (hm' : «infinity/1» v = .ok m') :
     Erlang.maps.«update/3» (.atom "sign") v m = .ok m' := by
   simp only [«infinity/1», pure, Except.pure, Except.ok.injEq] at hm hm'
-  subst hm hm'
-  rfl
-
-theorem update_sign_nan (s v m m' : Term) (hm : «nan/1» s = .ok m) (hm' : «nan/1» v = .ok m') :
-    Erlang.maps.«update/3» (.atom "sign") v m = .ok m' := by
-  simp only [«nan/1», pure, Except.pure, Except.ok.injEq] at hm hm'
   subst hm hm'
   rfl
 
@@ -485,14 +588,8 @@ theorem negate_inf (n : Nat) (s v m m' : Term) (hv : Erlang.erlang.«-/1» s = .
   sp_maps [hv, hu, Result.ofExcept_ok, rok_bind, Result.guard_eq, Erlang.erlang.«is_map/1», Result.tryWith_ok]
   all_goals (try split) <;> simp_all
 
-theorem abs_nan (d : Dispatcher) (s m m1 : Term) (hm : «nan/1» s = .ok m) (hm1 : «nan/1» (.integer 1) = .ok m1) :
-    «abs/1» d m = .ok m1 := by
-  have hu := update_sign_nan s (.integer 1) m m1 hm hm1
-  simp only [«nan/1», pure, Except.pure, Except.ok.injEq] at hm
-  subst hm
-  rw [«abs/1».eq_def]
-  sp_maps [hu, Result.ofExcept_ok, rok_bind, Result.guard_eq, Erlang.erlang.«is_map/1», Result.tryWith_ok]
-  all_goals (try split) <;> simp_all
+theorem abs_nan (d : Dispatcher) (s m : Term) (hm : «nan/1» s = .ok m) : «abs/1» d m = .ok m := by
+  sp_direct «abs/1» hm
 
 theorem abs_inf (d : Dispatcher) (s m m1 : Term) (hm : «infinity/1» s = .ok m)
     (hm1 : «infinity/1» (.integer 1) = .ok m1) :
@@ -525,14 +622,13 @@ theorem special_signs (s : Term) (requires : «special_signs:requires/1» s = .o
   refine from_depth_one fun n => ?_
   obtain ⟨v, hv⟩ : ∃ v, Erlang.erlang.«-/1» s = .ok v := by rcases hs with rfl | rfl <;> exact ⟨_, rfl⟩
   obtain ⟨m, hm⟩ : ∃ m, «nan/1» s = .ok m := ⟨_, rfl⟩
-  obtain ⟨m1, hm1⟩ : ∃ m, «nan/1» (.integer 1) = .ok m := ⟨_, rfl⟩
   obtain ⟨p, hp⟩ : ∃ p, «infinity/1» s = .ok p := ⟨_, rfl⟩
   obtain ⟨q, hq⟩ : ∃ q, «infinity/1» v = .ok q := ⟨_, rfl⟩
   obtain ⟨p1, hp1⟩ : ∃ p, «infinity/1» (.integer 1) = .ok p := ⟨_, rfl⟩
   obtain ⟨q1, hq1⟩ : ∃ q, «infinity/1» (.integer (-1)) = .ok q := ⟨_, rfl⟩
   apply seq_writes
-  simp only [Lynx.apply_eq, «special_signs:ensures/1», Lynx.Result.ofExcept_ok, Lynx.Result.ok_bind, hm, hm1, hp,
-    hq, hp1, hq1, hv, negate_nan n s m hm, abs_nan _ s m m1 hm hm1, positive_nan s m hm, negative_nan s m hm,
+  simp only [Lynx.apply_eq, «special_signs:ensures/1», Lynx.Result.ofExcept_ok, Lynx.Result.ok_bind, hm, hp,
+    hq, hp1, hq1, hv, negate_nan n s m hm, abs_nan _ s m hm, positive_nan s m hm, negative_nan s m hm,
     positive_inf p1 hp1, negative_inf q1 hq1, not_false, Erlang.erlang.«==/2_self», Term.true, Term.false,
     rand_true]
   refine writes_andAlso _ (writes_andAlso _ (writes_andAlso _ (writes_andAlso _ (writes_andAlso _
