@@ -1629,7 +1629,7 @@ defmodule Decimal do
 
     cond do
       root * root == coef ->
-        context(%Decimal{sign: 1, coef: root, exp: exp >>> 1}, [], false, ctx)
+        sqrt_context(%Decimal{sign: 1, coef: root, exp: exp >>> 1}, false, ctx)
 
       shift <= @float_pow10_limit ->
         seed = trunc(estimate * float_pow10(shift) * 1.000000000001) + 1
@@ -1667,18 +1667,26 @@ defmodule Decimal do
           do: Kernel.div(root, pow10(shift)),
           else: root * pow10(-shift)
 
-      context(%Decimal{sign: 1, coef: coef, exp: exp}, [], false, ctx)
+      sqrt_context(%Decimal{sign: 1, coef: coef, exp: exp}, false, ctx)
     else
       # otherwise the calculated root is inexact (but still meets precision),
       # so use the root as `coef` and get the final exponent by shifting `exp`.
       # The true root lies strictly beyond the truncated `root` on this branch
       # (either the root itself is inexact, or an inexact down-shift dropped
       # digits from an exact one), so the sticky bit is set: without it,
-      # rounding treats the guard digit as the entire discarded part, leaving
-      # directed modes short of the true root and turning "guard 5 with more
-      # beyond" into a false half-even tie.
-      context(%Decimal{sign: 1, coef: root, exp: exp - shift}, [], true, ctx)
+      # rounding treats the guard digit as the entire discarded part, turning
+      # "guard 5 with more beyond" into a false half-even tie.
+      sqrt_context(%Decimal{sign: 1, coef: root, exp: exp - shift}, true, ctx)
     end
+  end
+
+  # The spec rounds a square root half even whatever the context's rounding.
+  # The flags are recorded in the caller's context, which keeps its rounding.
+  defp sqrt_context(num, sticky?, ctx) do
+    {result, prec_signals, digits} = precision(num, nil, ctx.precision, :half_even, sticky?)
+    half_even = %{ctx | rounding: :half_even}
+    {result, exp_signals} = exponent_limits(result, digits, half_even, num, sticky?)
+    error(merge_signals([], prec_signals, exp_signals), nil, result, ctx)
   end
 
   # `sqrt_loop` requires a seed at or above the true root: from an

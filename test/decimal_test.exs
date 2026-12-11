@@ -1947,18 +1947,20 @@ defmodule DecimalTest do
   test "sqrt/1 scaled small-coefficient seeds bound the truncated root" do
     root = 94_906_265
 
-    Context.with(%Context{precision: 8, rounding: :ceiling}, fn ->
-      assert Decimal.sqrt(d(1, root * root + 1, 0)) == d(1, root + 1, 0)
+    # The root of root * root + 1 is just above `root`, so at 7 digits its
+    # guard digit of 5 rounds up.
+    Context.with(%Context{precision: 7}, fn ->
+      assert Decimal.sqrt(d(1, root * root + 1, 0)) == d(1, 9_490_627, 1)
       assert Context.get().flags == [:inexact, :rounded]
     end)
 
     for precision <- [141, 142] do
-      Context.with(%Context{precision: precision, rounding: :down}, fn ->
+      Context.with(%Context{precision: precision}, fn ->
         result = Decimal.sqrt(d(1, 145, 0))
-        scaled = 145 * Integer.pow(10, 2 * (precision - 2))
+        scaled = 4 * 145 * Integer.pow(10, 2 * (precision - 2))
         assert result.exp == 2 - precision
-        assert result.coef * result.coef <= scaled
-        assert (result.coef + 1) * (result.coef + 1) > scaled
+        assert (2 * result.coef - 1) * (2 * result.coef - 1) < scaled
+        assert (2 * result.coef + 1) * (2 * result.coef + 1) > scaled
         assert Context.get().flags == [:inexact, :rounded]
       end)
     end
@@ -1978,23 +1980,6 @@ defmodule DecimalTest do
   end
 
   test "sqrt/1 carries the discarded digits into rounding as a sticky bit" do
-    # An inexact root lies strictly beyond its truncated coefficient, so
-    # directed roundings must bump even when the guard digit is 0:
-    # sqrt(10) = 3.16227766016... > 3.16227766.
-    Context.with(%Context{precision: 9, rounding: :ceiling}, fn ->
-      assert Decimal.sqrt(~d"10") == d(1, 316_227_767, -8)
-      assert Decimal.sqrt(~d"2") == d(1, 141_421_357, -8)
-    end)
-
-    Context.with(%Context{precision: 9, rounding: :up}, fn ->
-      assert Decimal.sqrt(~d"10") == d(1, 316_227_767, -8)
-    end)
-
-    # :floor truncates a positive result regardless of discarded digits.
-    Context.with(%Context{precision: 9, rounding: :floor}, fn ->
-      assert Decimal.sqrt(~d"10") == d(1, 316_227_766, -8)
-    end)
-
     # A guard digit of 5 with nonzero digits beyond it is not a tie:
     # sqrt(1.57) = 1.25299... rounds up, not to the even neighbor.
     Context.with(%Context{precision: 2, rounding: :half_even}, fn ->
@@ -2009,6 +1994,23 @@ defmodule DecimalTest do
       assert :inexact in flags
       assert :rounded in flags
     end)
+  end
+
+  test "sqrt/1 rounds half even whatever the context rounding" do
+    for rounding <- [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up] do
+      Context.with(%Context{precision: 1, rounding: rounding}, fn ->
+        assert Decimal.sqrt(~d"2") == d(1, 1, 0)
+        assert Decimal.sqrt(~d"2.25") == d(1, 2, 0)
+        assert Decimal.sqrt(~d"0.0625") == d(1, 2, -1)
+        assert Context.get().flags == [:inexact, :rounded]
+        assert Context.get().rounding == rounding
+      end)
+
+      Context.with(%Context{precision: 3, emin: -2, emax: 2, rounding: rounding, traps: []}, fn ->
+        assert Decimal.sqrt(d(1, 144, 10)) == d(1, :inf, 0)
+        assert Context.get().flags == [:overflow, :inexact, :rounded]
+      end)
+    end
   end
 
   test "integer?/1" do
