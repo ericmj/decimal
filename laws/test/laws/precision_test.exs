@@ -70,11 +70,11 @@ defmodule Decimal.PrecisionLawsTest do
     law negate_precision(x, p, mode),
       requires:
         finite?(x) and is_integer(p) and p > 0 and mode in @modes and
-          normal_at?(rounded_to(negated(x), p, mode)),
+          normal_at?(rounded_to(negated(x, mode), p, mode)),
       ensures:
         Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
           Decimal.negate(decimal(x))
-        end) == decimal(rounded_to(negated(x), p, mode)),
+        end) == decimal(rounded_to(negated(x, mode), p, mode)),
       proof: ~LEAN"""
       exact DecimalLaws.negate_precision x p mode requires
       """
@@ -190,7 +190,11 @@ defmodule Decimal.PrecisionLawsTest do
   def same_value?(%Decimal{coef: coef} = num, expected, precision),
     do: coef < pow10(precision) and value_compare(num, decimal(expected)) == :eq
 
-  def negated({sign, coef, exp}), do: {-sign, coef, exp}
+  # The spec's minus, 0 - x, under the rounding mode: the sign flips, but a
+  # zero is +0, except that 0 - (+0) is -0 under :floor rounding.
+  def negated({sign, 0, exp}, :floor), do: {-sign, 0, exp}
+  def negated({_sign, 0, exp}, _mode), do: {1, 0, exp}
+  def negated({sign, coef, exp}, _mode), do: {-sign, coef, exp}
 
   def absolute({_sign, coef, exp}), do: {1, coef, exp}
 end

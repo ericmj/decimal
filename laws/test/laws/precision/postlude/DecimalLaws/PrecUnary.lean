@@ -18,7 +18,8 @@ Under `Context.with/2` with any precision and rounding mode, `negate/1`,
 `abs/1` and `apply_context/1` of a finite decimal run `context/1` on it with
 the sign changed, which rounds it as `rounded_to/3` does whenever that is
 normal, zeros included (`negate_precision`, `abs_precision`,
-`apply_context_precision`).
+`apply_context_precision`). `negate/1` of a zero reads the rounding mode and
+gives +0, or flips the sign under `:floor` (`negS`).
 -/
 
 namespace DecimalLaws
@@ -50,14 +51,52 @@ theorem update_sign_decP (s c e s' : Int) :
     Erlang.maps.«update/3» (.atom "sign") (.integer s') (dec s c e) = .ok (dec s' c e) := by
   simp [Erlang.maps.«update/3», Term.mapPut, dec]
 
-theorem negate_codeP (n : Nat) (s c e : Int) :
-    «negate/1» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec s c e) =
-      «context/1» (Dispatcher.ofTable Erlang.program.fun_table n) (dec (-s) c e) := by
+/-- The sign `negated/2` and `negate/1` give: flipped, but a zero is +0, except
+that +0 is -0 under `:floor`. -/
+def negS (m : Mode) (s : Int) (c : Nat) : Int := if c = 0 then (if m = .floor then -s else 1) else -s
+
+theorem negated_spec (s : Int) (c : Nat) (e : Int) (m : Mode) :
+    «negated/2» (.tuple #[.integer s, .integer c, .integer e]) (.atom m.name) =
+      .ok (.tuple #[.integer (negS m s c), .integer c, .integer e]) := by
+  by_cases c0 : c = 0
+  · subst c0
+    cases m <;> simp [«negated/2», negS, Mode.name, Erlang.erlang.«-/1_integer»]
+  · have c0' : (c : Int) ≠ 0 := by omega
+    cases m <;> simp [«negated/2», negS, Mode.name, Erlang.erlang.«-/1_integer», c0, c0']
+
+/-- `negate/1` of a finite decimal reads the rounding mode for a zero, and runs
+`context/1` on it with the sign `negS` gives. -/
+theorem negate_reach (n : Nat) {E : List (Term × Term)} {P : Nat} {m : Mode} (h : CtxOk E P m .nil)
+    (s : Int) (c : Nat) (e : Int) (v : Term) (env env' : Environment) (henv : ctxVal env = .map E)
+    (hr : Reach env («context/1» (Dispatcher.ofTable Erlang.program.fun_table n) (dec (negS m s c) c e)) v env') :
+    Reach env («negate/1» (Dispatcher.ofTable Erlang.program.fun_table (n + 1)) (dec s c e)) v env' := by
   rw [ofTable_succ, «negate/1».eq_def]
   dsimp only [Dispatcher.step]
   dl_maps
-  simp only [Erlang.erlang.«-/1_integer», Result.ofExcept_ok, rok_bind, is_map_dec, Result.guard_eq,
-    Result.tryWith_ok, update_sign_decP, Term.true]
+  by_cases c0 : c = 0
+  · subst c0
+    simp only [Int.natCast_zero, bind_assoc]
+    rw [ctx_get_bind]
+    refine Reach.get ?_
+    rw [henv]
+    have kr : ((Option.map Prod.snd (List.find? (fun entry => decide (Term.compareExact
+        ((Term.atom "rounding").fuel entry.fst) (Term.atom "rounding") entry.fst = Ordering.eq)) E)).bind
+        fun x => some [x]).getD [] = [Term.atom m.name] := by
+      have k := ck_round h
+      revert k
+      dl_maps
+      exact id
+    simp only [kr, Result.pure_eq_ok, rok_bind]
+    cases m <;> simp [negS, Mode.name, Erlang.erlang.«==/2», is_map_dec, update_sign_decP,
+      Erlang.erlang.«-/1_integer»] at hr ⊢ <;> exact hr
+  · have c0' : (c : Int) ≠ 0 := by omega
+    have hs : negS m s c = -s := by simp [negS, c0]
+    rw [hs] at hr
+    split
+    · rename_i heq; simp at heq; omega
+    simp only [Erlang.erlang.«-/1_integer», Result.ofExcept_ok, rok_bind, is_map_dec, Result.guard_eq,
+      Result.tryWith_ok, update_sign_decP, Term.true]
+    exact hr
 
 theorem abs_codeP (D : Dispatcher) (s c e : Int) :
     «abs/1» D (dec s c e) = «context/1» D (dec 1 c e) := by
@@ -92,25 +131,25 @@ theorem negate_precision (x p mode : Term) (requires : «negate_precision:requir
     ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
       Lynx.sequential (Lynx.apply «negate_precision:ensures/3» Erlang.program.fun_table depth x p mode) =
         Lynx.Outcome.ok Lynx.Term.true := by
-  obtain ⟨s, c, e, P, m, -, hP, rfl, rfl, rfl, hn⟩ := unary_req «negated/1» requires
-  have hneg : «negated/1» (.tuple #[.integer s, .integer c, .integer e]) =
-      .ok (.tuple #[.integer (-s), .integer c, .integer e]) := by simp [«negated/1»]
-  simp only [hneg, Lynx.Except.ok_bind, rounded_to_spec] at hn
+  obtain ⟨s, c, e, P, m, -, hP, rfl, rfl, rfl, hn⟩ := unary_req (fun t => «negated/2» t mode) requires
+  simp only [negated_spec, Lynx.Except.ok_bind, rounded_to_spec] at hn
   have hn' := normal_at_spec _ _ _ hn
   refine ⟨2, fun depth hd => ?_⟩
   obtain ⟨n, rfl⟩ : ∃ n, depth = n + 2 := ⟨depth - 2, by omega⟩
   simp only [Lynx.apply_eq, «negate_precision:ensures/3», pure_bind]
-  apply with_seq (P := P) (m := m) (v := decA (rndL P m (-s) c e))
+  apply with_seq (P := P) (m := m) (v := decA (rndL P m (negS m s c) c e))
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · exact hP
   · rfl
   · intro env henv
     simp only [Erlang.program.«Elixir.Decimal.PrecisionLawsTest:-negate_precision:ensures/3-fun-0-/0».call,
-      «-negate_precision:ensures/3-fun-0-/1», decimal_tuple, ofExcept_ok_bind, negate_codeP]
-    exact context1_any _ (by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) hP _ _ _ hn'.1 hn'.2 env henv
+      «-negate_precision:ensures/3-fun-0-/1», decimal_tuple, ofExcept_ok_bind]
+    obtain ⟨env', hr⟩ :=
+      context1_any _ (by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) hP _ _ _ hn'.1 hn'.2 env henv
+    exact ⟨env', negate_reach _ (by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩) s c e _ env env' henv hr⟩
   · intro env
     refine ⟨env, ?_⟩
-    simp only [hneg, rounded_to_spec, decimal_tuple, ofExcept_ok_bind, rok_bind, Erlang.erlang.«==/2_self»,
+    simp only [negated_spec, rounded_to_spec, decimal_tuple, ofExcept_ok_bind, rok_bind, Erlang.erlang.«==/2_self»,
       Result.ofExcept_ok]
     exact Reach.ok _ _
 

@@ -124,8 +124,7 @@ def divCalcP (a b P : Nat) (adj : Int) : Term :=
     .tuple #[.integer (a * 10 ^ P / b : Nat), .integer (adj + P), .integer (a * 10 ^ P % b : Nat),
       atoms ["inexact", "rounded"], .integer (P + 1 : Nat)]
   else if adj + P < 0 then
-    .tuple #[.integer (a * 10 ^ P / b : Nat), .integer (adj + P), .integer 0,
-      atoms ["inexact", "rounded"], .integer (P + 1 : Nat)]
+    .tuple #[.integer (a * 10 ^ P / b : Nat), .integer (adj + P), .integer 0, .nil, .integer (P + 1 : Nat)]
   else
     .tuple #[.integer (((strip (a * 10 ^ P / b) 0).1 : Int) *
         10 ^ ((strip (a * 10 ^ P / b) 0).2 - stripKP (a * 10 ^ P / b) adj P).toNat),
@@ -175,6 +174,38 @@ theorem quot_digitsP (a b P : Nat) (bpos : 0 < b) (hba : b ≤ a) (hab : a < 10 
     rw [Nat.pow_succ]
     grind
   exact ndig_eq _ _ (Nat.le_trans (one_le_pow10 P) h1) (by simpa using h1) h2
+
+/-- `context/5` rounds an exact coefficient of more than `P` digits, passed
+without signals, as `precision/5` does. -/
+theorem ctx5_round_nil_any (D : Dispatcher) {E : List (Term × Term)} {P : Nat} {m : Mode} {G : List String}
+    (h : CtxOk E P m (atoms G)) (hP : 1 ≤ P) (s : Int) (c : Nat) (e : Int) (hc : P < ndig c)
+    (n1 : -6143 ≤ (rndC P m s c e false).2.2 + P - 1) (n2 : (rndC P m s c e false).2.2 + P - 1 ≤ 6144)
+    (env : Environment) :
+    ∃ env', Reach env («context/5» D (dec s c e) .nil (boolT false) (.map E) (.integer (ndig c)))
+      (decA (rndC P m s c e false)) env' := by
+  obtain ⟨ES, hES, hx⟩ := exponent_limits_rnd_any h hP s c e false hc n1 n2
+  obtain ⟨PS, hPS, hp⟩ := precision_any s c e (.integer (ndig c)) (Or.inr ⟨rfl, rfl⟩) P m false hc
+  obtain ⟨S, hS, hm⟩ := merge_signals_ok PS ES (Or.inr hPS) hES
+  obtain ⟨env', hr⟩ := handle_error_reach D h hP S hS (decA (rndC P m s c e false)) env
+  refine ⟨env', ?_⟩
+  have c0 : (c : Int) ≠ 0 := by
+    intro h0; have : c = 0 := by omega
+    subst this; rw [ndig_zero] at hc; omega
+  simp only [boolT_false, Bool.false_eq_true, ite_false] at hp hx
+  simp only [«context/5», ck_struct h, dec_keys_coef, Term.atom.injEq, String.reduceEq,
+    imp_self, reduceCtorEq, false_and, and_false, forall_const, boolT_false]
+  split
+  · rename_i heq; simp at heq; omega
+  have cond : (decide ((ndig c : Int) ≤ P) && !decide (6144 < e + ndig c - 1) &&
+      !decide (e + ndig c - 1 < -6143)) = false := by simp; omega
+  simp only [dec_keys3, ck_struct h, rguard_true, rguard_false, isMember_int_bool, isMember_nil_bool,
+    String.reduceEq, decide_false, decide_true, Bool.false_eq_true, ite_false, ite_true, coef_length_nat,
+    Result.ofExcept_ok, rok_bind, Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers», ck_prec h,
+    ck_emax h, ck_emin h, ck_round h, Result.pure_eq_ok, cmp_le, above_emax_int, below_emin_int, not_bool,
+    rand_bool]
+  rw [cond]
+  simp only [boolT_false, hp, ofExcept_ok_bind, hx, hm]
+  exact Reach.bind hr (Reach.ok _ _)
 
 theorem dec_keys_coef_signD (s c e : Int) :
     Term.getMapKeys [.atom "__struct__", .atom "coef", .atom "sign"] (dec s c e) =
@@ -242,7 +273,10 @@ theorem div_reach (D D' : Dispatcher) (hD : D.inner = some D') {E : List (Term �
           decide_false] at n1 n2 ⊢
         simp only [Erlang.erlang.«-/2_integers», Result.ofExcept_ok, rok_bind, cmp_ne, decide_true,
           Bool.not_true]
-        exact rnd _ false env n1 n2
+        have big : P < ndig (a * 10 ^ P / b) := by omega
+        rw [rndC_digits P m _ _ _ false hP big |>.2.2.1] at n1 n2
+        rw [← nd]
+        exact ctx5_round_nil_any D' (G := []) h hP _ _ _ big n1 n2 env
       · simp only [r0, ne_eq, not_true_eq_false, false_or, neg, ite_false, Int.natCast_zero] at n1 n2 ⊢
         simp only [Erlang.erlang.«-/2_integers», Result.ofExcept_ok, rok_bind, cmp_ne, decide_true,
           Bool.not_true]
