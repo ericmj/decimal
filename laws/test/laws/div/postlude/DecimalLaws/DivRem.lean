@@ -15,9 +15,10 @@ set_option linter.unusedSimpArgs false
 /-!
 `Decimal.div_rem/2` on representable operands whose integer quotient has at
 most 34 digits. With both aligned at the smaller exponent, as `N` and `D`, the
-quotient is `N / D` and the remainder `N - D * (N / D)` at that exponent, which
-`context/4` returns as is; a zero quotient has exponent 0, and the remainder is
-then `N` at that exponent.
+quotient is `N / D`, which the exponent limits keep without signals
+(`exponent_limits_mid`), and the remainder `N - D * (N / D)` at that exponent,
+which `context/4` returns as is; a zero quotient has exponent 0, and the
+remainder is then `N` at that exponent.
 -/
 
 namespace DecimalLaws
@@ -40,13 +41,15 @@ theorem add_align_spec (c1 e1 c2 e2 : Int) :
       obtain ⟨j, hj⟩ : ∃ j : Nat, e2 - e1 = j := ⟨(e2 - e1).toNat, by omega⟩
       simp [gt, lt, Erlang.erlang.«-/2_integers», hj, pow10_nat, show min e1 e2 = e1 by omega]
 
-theorem exact_rem_gen (d : Dispatcher) (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 s Q : Int) (F : Term) :
-    «exact_rem/4» d (dec s1 A e1) (dec s2 B e2) (dec s Q 0) F =
+theorem exact_rem_gen (d : Dispatcher) (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 s Q : Int) (S F : Term) :
+    «exact_rem/5» d (dec s1 A e1) (dec s2 B e2) (dec s Q 0) S F =
       «context/4» d (dec s1 ((A : Int) * 10 ^ (e1 - min e1 e2).toNat - B * Q * 10 ^ (e2 - min e1 e2).toNat)
-        (min e1 e2)) .nil (.atom "false") F := by
-  rw [«exact_rem/4»]
+        (min e1 e2)) S (.atom "false") F := by
+  rw [«exact_rem/5»]
   simp only [dec_keys_struct, dec_keys_coef, dec_keys4, dec_keys3, Erlang.erlang.«*/2_integers», rofe, rok_bind,
     add_align_spec, Erlang.erlang.«-/2_integers», min_int, rpure]
+
+theorem dec_keys_coef_alone (s c e : Int) : Term.getMapKeys [.atom "coef"] (dec s c e) = [.integer c] := id rfl
 
 theorem update_coef_dec (s c e c' : Int) :
     Erlang.maps.«update/3» (.atom "coef") (.integer c') (dec s c e) = .ok (dec s c' e) := id rfl
@@ -132,8 +135,8 @@ theorem div_rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
     rw [Int.natCast_sub hfl]; push_cast; grind
   have mn : min e1 e2 = e1 - p := by omega
   have rem_ok : ∀ G : List String, ∀ sg t1 t2 : Int,
-      Writes («exact_rem/4» D' (dec t1 A e1) (dec t2 B e2) (dec sg ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int) 0)
-        (ctxF (atoms G)))
+      Writes («exact_rem/5» D' (dec t1 A e1) (dec t2 B e2) (dec sg ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int) 0)
+        .nil (ctxF (atoms G)))
         (dec t1 ((A * 10 ^ p - B * 10 ^ q * (A * 10 ^ p / (B * 10 ^ q)) : Nat) : Int) (min e1 e2)) := by
     intro G sg t1 t2
     rw [exact_rem_gen, show (e1 - min e1 e2).toNat = p by omega, show (e2 - min e1 e2).toNat = q by omega, cast]
@@ -167,11 +170,22 @@ theorem div_rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
           Nat.mul_zero, Nat.sub_zero] <;>
         exact writes_bind (ctx4_zero D' _ G)
           (writes_bind (zero_rem_writes D' _ A e1 _ B e2 p hp hz (by omega) (by omega) G) (writes_ok _))
-    · by_cases hs : s1 = s2 <;>
+    · have el : ∀ (G : List String) (sg : Int),
+          «exponent_limits/5» (dec sg ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int) 0)
+            (.integer (ndig (A * 10 ^ p / (B * 10 ^ q)))) (ctxF (atoms G))
+            (dec sg ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int) 0) (.atom "false") =
+            .ok (.tuple #[dec sg ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int) 0, atoms []]) := by
+        intro G sg
+        have Qlt : A * 10 ^ p / (B * 10 ^ q) < 10 ^ 34 := (Nat.div_lt_iff_lt_mul Dp).mpr (by grind)
+        have := ndig_le_of_lt _ 34 (by omega) Qlt
+        have := ndig_pos (A * 10 ^ p / (B * 10 ^ q))
+        exact exponent_limits_mid sg _ 0 _ (atoms G) _ _ z (by omega) (by omega)
+      by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
         apply writes_ctx_get <;> intro G <;>
-        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
+        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc,
+          dec_keys_coef_alone, coef_length_nat, el, atoms_nil] <;>
         exact writes_bind (rem_ok G _ _ _) (writes_ok _)
 
 end DecimalLaws

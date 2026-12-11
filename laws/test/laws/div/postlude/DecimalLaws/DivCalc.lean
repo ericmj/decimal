@@ -124,8 +124,7 @@ def divCalcT (a b : Nat) (adj : Int) : Term :=
     .tuple #[.integer (a * 10 ^ 34 / b : Nat), .integer (adj + 34), .integer (a * 10 ^ 34 % b : Nat),
       atoms ["inexact", "rounded"], .integer 35]
   else if adj + 34 < 0 then
-    .tuple #[.integer (a * 10 ^ 34 / b : Nat), .integer (adj + 34), .integer 0,
-      atoms ["inexact", "rounded"], .integer 35]
+    .tuple #[.integer (a * 10 ^ 34 / b : Nat), .integer (adj + 34), .integer 0, .nil, .integer 35]
   else
     .tuple #[.integer (((strip (a * 10 ^ 34 / b) 0).1 : Int) *
         10 ^ ((strip (a * 10 ^ 34 / b) 0).2 - stripK (a * 10 ^ 34 / b) adj).toNat),

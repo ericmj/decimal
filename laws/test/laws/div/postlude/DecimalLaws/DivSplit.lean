@@ -82,7 +82,8 @@ theorem div_int_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
         apply writes_ctx_get <;> intro G <;>
         simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
-        exact writes_ok _
+        exact ctx4_rem D' _ _ 0 ((Nat.div_lt_iff_lt_mul (Nat.mul_pos hB0 (pow_pos10 _))).mpr (by grind))
+          (by omega) (by omega) G
 
 theorem rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (A : Nat) (e1 s2 : Int)
     (B : Nat) (e2 : Int) (hA : A < 10 ^ 34) (hB0 : 0 < B) (hB : B < 10 ^ 34) (l1 : -6176 ≤ e1) (u1 : e1 ≤ 6111)
@@ -113,8 +114,8 @@ theorem rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (A : 
       ((A * 10 ^ p - B * 10 ^ q * (A * 10 ^ p / (B * 10 ^ q)) : Nat) : Int) := by
     rw [Int.natCast_sub hfl]; push_cast; grind
   have rem_ok : ∀ G : List String, ∀ sg t1 t2 : Int,
-      Writes («exact_rem/4» D' (dec t1 A e1) (dec t2 B e2) (dec sg ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int) 0)
-        (ctxF (atoms G)))
+      Writes («exact_rem/5» D' (dec t1 A e1) (dec t2 B e2) (dec sg ((A * 10 ^ p / (B * 10 ^ q) : Nat) : Int) 0)
+        .nil (ctxF (atoms G)))
         (dec t1 ((A * 10 ^ p - B * 10 ^ q * (A * 10 ^ p / (B * 10 ^ q)) : Nat) : Int) (min e1 e2)) := by
     intro G sg t1 t2
     rw [exact_rem_gen, show (e1 - min e1 e2).toNat = p by omega, show (e2 - min e1 e2).toNat = q by omega, cast]

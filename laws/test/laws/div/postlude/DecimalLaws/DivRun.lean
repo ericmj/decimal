@@ -116,7 +116,8 @@ theorem div_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (A : 
       · by_cases neg : adj + 34 < 0
         · simp only [r0, ne_eq, not_true_eq_false, false_or, neg, ite_true, ite_false, Int.natCast_zero]
           simp only [Erlang.erlang.«-/2_integers», rofe, rok_bind, cmp_ne, decide_true, Bool.not_true]
-          exact ctx5_round D' _ C _ ["inexact", "rounded"] (Or.inr rfl) false (.integer 35)
+          rw [show (Term.nil : Term) = atoms [] from rfl]
+          exact ctx5_round D' _ C _ [] (Or.inl rfl) false (.integer 35)
             (Or.inr ⟨rfl, nd35.symm⟩) (by omega) (by omega) G
         · obtain ⟨k0, hk0, hk0e, -, spos⟩ := strip_spec C 0 (by omega)
           have hK : stripK C adj = min (strip C 0).2 (adj + 34) := rfl

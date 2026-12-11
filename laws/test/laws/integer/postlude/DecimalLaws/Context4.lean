@@ -84,6 +84,26 @@ theorem ctx4_dec (d : Dispatcher) (s : Int) (c : Nat) (f : Term) (hc : (c : Int)
   · subst c0; exact ctx4_dec_zero d s f
   · exact ctx4_dec_pos d s c f c0 hc
 
+/-- The exponent limits keep a nonzero quotient below `10 ^ 34` with exponent zero, raising no signals. -/
+theorem exponent_limits_int (s : Int) (c : Nat) (F : Term) (c0 : c ≠ 0) (hc : (c : Int) < 10 ^ 34) :
+    «exponent_limits/5» (dec s c 0) (.integer (ndig c)) (ctxF F) (dec s c 0) (.atom "false") =
+      .ok (.tuple #[dec s c 0, atoms []]) := by
+  have := ndig_le_of_lt c 34 (by omega) (by exact_mod_cast hc)
+  have := ndig_pos c
+  rw [«exponent_limits/5»]
+  simp only [dec_keys_coef, isMember_int_special, Lynx.Except.guard_ok, dec_keys3, Term.atom.injEq,
+    String.reduceEq, imp_self, reduceCtorEq]
+  have c0' : (c : Int) ≠ 0 := by omega
+  simp only [dec_keys_struct_exp, ctx_keys_struct,
+    Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers», Lynx.Except.ok_bind, ctx_keys_emax,
+    ctx_keys_emin, Lynx.Except.pure_eq_ok, above_emax_int, guard_bool_ne, below_emin_int, cmp_eq, cmp_lt]
+  have n1 : ¬ (6144 : Int) < (ndig c : Int) - 1 := by omega
+  have n2 : ¬ (ndig c : Int) - 1 < (-6143 : Int) := by omega
+  have n3 : ¬ (ndig c : Int) - 1 = (-6143 : Int) := by omega
+  split
+  · rename_i heq; simp at heq; omega
+  · simp [n1, n2, n3, boolT, atoms]
+
 theorem ctx4_new_zero (d : Dispatcher) (s : Int) (f : Term) :
     «context/4» d (newT s 0) .nil (.atom "false") (ctxF f) = .ok (newT s 0) := by
   ctx4_zero
