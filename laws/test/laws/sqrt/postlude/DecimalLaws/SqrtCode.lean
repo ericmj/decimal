@@ -18,7 +18,7 @@ set_option linter.unusedSimpArgs false
 
 /-!
 `Decimal.sqrt/1` on a positive finite decimal in a context of precision 34
-passes `context/4` the integer square root of the scaled coefficient
+passes `sqrt_context/3` the integer square root of the scaled coefficient
 (`sqrtPre`): divided back by the scale with exponent `floor(e / 2)` when it is
 exact, and otherwise with the scaled exponent and a sticky bit.
 -/
@@ -28,7 +28,7 @@ namespace DecimalLaws
 open Elixir.Decimal
 
 /-- The coefficient, exponent and sticky bit that the iteration on `n`, the
-operand scaled by `10 ^ (2 * s)`, passes to `context/4`. -/
+operand scaled by `10 ^ (2 * s)`, passes to `sqrt_context/3`. -/
 def sqrtPre6 (n s : Nat) (e : Int) : Nat × Int × Bool :=
   if Nat.sqrt n * Nat.sqrt n = n then (Nat.sqrt n / 10 ^ s, e / 2, false)
   else (Nat.sqrt n, e / 2 - s, true)
@@ -44,7 +44,7 @@ theorem rpure_t (v : Term) : (pure v : Result Term) = .ok v := rfl
 theorem do_sqrt6_code (D : Dispatcher) (n s : Nat) (e : Int) (ctx : Term) (seed : Nat) (hn : 1 ≤ n)
     (hseed : Nat.sqrt n ≤ seed) :
     «do_sqrt/6» D (.integer n) (.integer s) (.integer e) (.atom "true") ctx (.integer seed) =
-      «context/4» D (dec 1 (sqrtPre6 n s e).1 (sqrtPre6 n s e).2.1) .nil (boolT (sqrtPre6 n s e).2.2) ctx := by
+      «sqrt_context/3» D (dec 1 (sqrtPre6 n s e).1 (sqrtPre6 n s e).2.1) (boolT (sqrtPre6 n s e).2.2) ctx := by
   simp only [«do_sqrt/6», bsr_one_int, sqrt_loop_spec n hn seed hseed, Result.ofExcept_ok, rok_bind]
   have pt : (pure (Term.atom "true") : Result Term) = .ok (.atom "true") := rfl
   simp only [pt, rand_true, Erlang.erlang.«*/2_integers», Erlang.erlang.«=:=/2_integers», Result.ofExcept_ok,
@@ -95,12 +95,12 @@ theorem sqrt_seed_code (N : Nat) (h1 : 1 ≤ N) (h2 : N < 10 ^ 70) :
   rfl
 
 /-- `do_sqrt/4` on a coefficient `c` and a shift `s` from 17 to 34 passes
-`context/4` what the iteration on the scaled operand does. -/
+`sqrt_context/3` what the iteration on the scaled operand does. -/
 theorem do_sqrt4_code (D : Dispatcher) (c s : Nat) (e : Int) (ctx : Term) (hc : 1 ≤ c) (hs1 : 17 ≤ s)
     (hs2 : s ≤ 34) (hN : c * 10 ^ (2 * s) < 10 ^ 70)
     (hctx : Term.getMapKeys [.atom "precision"] ctx = [.integer 34]) :
     «do_sqrt/4» D (.integer c) (.integer s) (.integer e) ctx =
-      «context/4» D (dec 1 (sqrtPre6 (c * 10 ^ (2 * s)) s e).1 (sqrtPre6 (c * 10 ^ (2 * s)) s e).2.1) .nil
+      «sqrt_context/3» D (dec 1 (sqrtPre6 (c * 10 ^ (2 * s)) s e).1 (sqrtPre6 (c * 10 ^ (2 * s)) s e).2.1)
         (boolT (sqrtPre6 (c * 10 ^ (2 * s)) s e).2.2) ctx := by
   have hN1 : 1 ≤ c * 10 ^ (2 * s) := Nat.le_trans hc (Nat.le_mul_of_pos_right _ (Nat.pow_pos (by omega)))
   by_cases hA : c ≤ 2 ^ 53
@@ -165,7 +165,7 @@ def sqrtCoef (c : Nat) (e : Int) : Nat := if e % 2 = 0 then c else c * 10
 /-- The scaled operand whose integer square root `sqrt/1` takes. -/
 def sqrtN (c : Nat) (e : Int) : Nat := sqrtCoef c e * 10 ^ (2 * sqrtShift c e)
 
-/-- What `sqrt/1` passes to `context/4` for `c * 10 ^ e`. -/
+/-- What `sqrt/1` passes to `sqrt_context/3` for `c * 10 ^ e`. -/
 def sqrtPre (c : Nat) (e : Int) : Nat × Int × Bool := sqrtPre6 (sqrtN c e) (sqrtShift c e) e
 
 theorem sqrt_shift_range (c : Nat) (e : Int) (c0 : 1 ≤ c) (hc : c < 10 ^ 34) :
@@ -195,7 +195,7 @@ theorem sqrt_code (D D' : Dispatcher) (hD : D.inner = some D') (c : Nat) (e : In
     (hc : c < 10 ^ 34) :
     ∃ body : Term → Result Term, «sqrt/1» D (dec 1 c e) = Elixir.Decimal.Context.«get/0» D' >>= body ∧
       ∀ ctx, Term.getMapKeys [.atom "precision"] ctx = [.integer 34] →
-        body ctx = «context/4» D' (dec 1 (sqrtPre c e).1 (sqrtPre c e).2.1) .nil (boolT (sqrtPre c e).2.2) ctx := by
+        body ctx = «sqrt_context/3» D' (dec 1 (sqrtPre c e).1 (sqrtPre c e).2.1) (boolT (sqrtPre c e).2.2) ctx := by
   obtain ⟨_, _, _, inner, _, _⟩ := D
   simp only at hD
   subst hD

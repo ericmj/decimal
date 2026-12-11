@@ -7,6 +7,7 @@ public import DecimalLaws.DivRound
 public import DecimalLaws.AnyReach
 public import DecimalLaws.SqrtWith
 public import DecimalLaws.SqrtMath
+public import DecimalLaws.SqrtCtx
 
 @[expose] public section
 
@@ -25,9 +26,27 @@ namespace DecimalLaws
 
 open Elixir.Decimal
 
-theorem ctx4_ctxF (D : Dispatcher) (x sig st F : Term) :
-    «context/4» D x sig st (ctxF F) = «context/5» D x sig st (ctxF F) (.atom "nil") := by
-  simp only [«context/4», ctx_keys_struct]
+theorem ctxF_ok (F : Term) : CtxOk (Term.mapPut (.atom "flags") F ctxEntries) 34 .half_up F :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Rounding a 35-digit root with a sticky bit half even to 34 digits rounds
+it as `rq` and `rc` do. -/
+theorem rndC_35 (C : Nat) (E0 : Int) (nd : ndig C = 35) :
+    rndC 34 .half_even 1 C E0 true = (1, rq C, E0 + 1 + rc C) := by
+  have inc : ∀ k g : Nat, incC .half_even 1 k g true = decide (5 ≤ g) := by
+    intro k g
+    unfold incC
+    by_cases g5 : g = 5
+    · simp [g5]
+    · simp only [g5, ite_false]; apply Bool.eq_iff_iff.mpr; simp; omega
+  unfold rndC qC rq rc rinc
+  rw [nd]
+  simp only [show 35 - 34 = 1 from rfl, Nat.sub_self, Nat.pow_zero, Nat.pow_one, Nat.div_one, Bool.true_or, inc]
+  by_cases top : C / 10 + (if 5 ≤ C % 10 then 1 else 0) = 10 ^ 34
+  · simp only [decide_eq_true_eq, top, ite_true]
+    congr 2 <;> push_cast <;> omega
+  · simp only [decide_eq_true_eq, top, ite_false]
+    congr 2 <;> push_cast <;> omega
 
 /-- The facts about the scaled root that rounding it in the default context
 needs. -/
@@ -62,16 +81,22 @@ theorem sqrt_writes (D D' : Dispatcher) (hD : D.inner = some D') (c : Nat) (e : 
   rw [hb]
   apply writes_ctx_get
   intro G
-  rw [hbody _ (ctx_keys_precision _), ctx4_ctxF, show (Term.nil : Term) = atoms [] from rfl]
+  rw [hbody _ (ctx_keys_precision _)]
   unfold sqrtQE
   cases hbool : (sqrtPre c e).2.2
   · obtain ⟨Q1, hn, hE⟩ := fF hbool
-    simp only [boolT_false, Bool.false_eq_true, ite_false]
-    exact ctx5_writes D' 1 _ _ [] (by simp [okSigs]) (.atom "nil") (Or.inl ⟨rfl, rfl⟩) hn (by omega)
-      (by omega) G
+    simp only [Bool.false_eq_true, ite_false]
+    have := ndig_pos (sqrtPre c e).1
+    rw [ctxF, sqrt_ctx_keep D' (ctxF_ok _) (sqrtPre c e).1 (sqrtPre c e).2.1 (by omega) hn (by omega) (by omega)]
+    exact writes_ok _
   · obtain ⟨hn, l, h⟩ := fT hbool
     simp only [ite_true]
-    exact ctx5_round D' 1 _ _ [] (Or.inl rfl) true (.atom "nil") (Or.inl ⟨rfl, hn.symm⟩) l h G
+    have rc01 : rc (sqrtPre c e).1 = 0 ∨ rc (sqrtPre c e).1 = 1 := by unfold rc; split <;> simp
+    obtain ⟨PS, -, hPS, k, hk, eq⟩ := sqrt_ctx_rnd D' (ctxF_ok (atoms G)) (by omega) (sqrtPre c e).1
+      (sqrtPre c e).2.1 true (by omega) (by rw [rndC_35 _ _ hn]; dsimp only; omega)
+      (by rw [rndC_35 _ _ hn]; dsimp only; omega)
+    rw [ctxF, eq, hPS rfl, rndC_35 _ _ hn]
+    exact handle_error_finish D' _ G (by simp [okSigs, okSig]) _ k (hk _)
 
 theorem ctx_set_reach_F (D : Dispatcher) (G : List String) (env : Environment) :
     Reach env (Elixir.Decimal.Context.«set/1» D (ctxF (atoms G))) (.atom "ok")
@@ -100,48 +125,17 @@ theorem handle_error_sqrt (D : Dispatcher) (R : Term) (env : Environment) :
 
 /-- A rounded root in the default context without flags leaves `:inexact` and
 `:rounded`. -/
-theorem ctx4_round_records (D : Dispatcher) (C : Nat) (E0 : Int) (nd : ndig C = 35) (h1 : -6176 ≤ E0)
+theorem sqrt_ctx_records (D : Dispatcher) (C : Nat) (E0 : Int) (nd : ndig C = 35) (h1 : -6176 ≤ E0)
     (h2 : E0 ≤ 6109) (env : Environment) :
-    Records («context/4» D (dec 1 C E0) .nil (boolT true) (ctxF .nil)) env (dec 1 (rq C) (E0 + 1 + rc C))
+    Records («sqrt_context/3» D (dec 1 C E0) (boolT true) (ctxF .nil)) env (dec 1 (rq C) (E0 + 1 + rc C))
       (atoms ["inexact", "rounded"]) := by
-  have c0 : C ≠ 0 := by intro h; subst h; simp [ndig] at nd
-  have hC : 10 ^ 34 ≤ C := by have := ndig_le C (by omega); rw [nd] at this; exact this
-  have hq := rq_pos C hC
   have rc01 : rc C = 0 ∨ rc C = 1 := by unfold rc; split <;> simp
-  have hx := exponent_limits_mid 1 (rq C) (E0 + 1 + rc C) 34 .nil (dec 1 C E0) (boolT true) (by omega)
-    (by omega) (by omega)
-  have hp := precision_35 1 C E0 (.atom "nil") (Or.inl ⟨rfl, nd.symm⟩) true
-  have rs : rsig C true = ["inexact", "rounded"] := by simp [rsig]
-  rw [rs] at hp
-  have hm : «merge_signals/3» Term.nil (atoms ["inexact", "rounded"]) (atoms []) =
-      .ok (atoms ["rounded", "inexact"]) := by
-    simp [«merge_signals/3», Lynx.Except.guard_ok, eq_cons_nil, Erlang.lists.«reverse/1», atoms]
+  obtain ⟨PS, -, hPS, k, hk, eq⟩ := sqrt_ctx_rnd D (ctxF_ok .nil) (by omega) C E0 true (by omega)
+    (by rw [rndC_35 _ _ nd]; dsimp only; omega) (by rw [rndC_35 _ _ nd]; dsimp only; omega)
   have hr := handle_error_sqrt D (dec 1 (rq C) (E0 + 1 + rc C)) env
   refine ⟨_, ?_, ctxVal_put_d env _⟩
-  simp only [boolT_true] at hp hx
-  simp only [ctx4_ctxF, «context/5», ctx_keys_struct, boolT_true, ctx_keys_precision, ctx_keys_rounding,
-    Result.pure_eq_ok, rok_bind, hp, ofExcept_ok_bind, hx, hm]
-  rw [show ctxF .nil = ctxF (atoms []) from rfl]
-  exact Reach.bind hr (Reach.ok _ _)
-
-/-- An exact root that fits the default context comes back as is. -/
-theorem ctx4_exact_ok (D : Dispatcher) (c : Nat) (e : Int) (F : Term) (c0 : c ≠ 0) (hn : ndig c ≤ 34)
-    (lo : -6143 ≤ e + ndig c - 1) (hi : e + ndig c - 1 ≤ 6144) :
-    «context/4» D (dec 1 c e) .nil (boolT false) (ctxF F) = .ok (dec 1 c e) := by
-  have c0' : (c : Int) ≠ 0 := by omega
-  simp only [ctx4_ctxF, «context/5», ctx_keys_struct, boolT_false, dec_keys_coef,
-    Term.atom.injEq, String.reduceEq, imp_self, reduceCtorEq, false_and, and_false, forall_const]
-  split
-  · rename_i heq; simp at heq; omega
-  · simp only [dec_keys3, ctx_keys_struct, rguard_true, rguard_false, isMember_nil_bool, String.reduceEq,
-      decide_false, decide_true, Bool.false_eq_true, ite_false, ite_true, Result.guard_eq, Result.tryWith_ok,
-      coef_length_nat, Result.ofExcept_ok, rok_bind, Erlang.erlang.«+/2_integers», Erlang.erlang.«-/2_integers»,
-      ctx_keys_precision, ctx_keys_emax, ctx_keys_emin, ctx_keys_rounding, Result.pure_eq_ok, cmp_le,
-      above_emax_int, below_emin_int, not_bool, rand_bool]
-    have cond : (decide ((ndig c : Int) ≤ 34) && !decide (6144 < e + ndig c - 1) &&
-        !decide (e + ndig c - 1 < -6143)) = true := by simp; omega
-    rw [cond]
-    rfl
+  rw [ctxF, eq, hPS rfl, rndC_35 _ _ nd]
+  exact Reach.bind hr (by rw [hk]; exact Reach.ok _ _)
 
 /-- From the default context without flags, `sqrt/1` returns `sqrtQE` and
 leaves no flags for an exact root and `:inexact` and `:rounded` otherwise. -/
@@ -162,10 +156,11 @@ theorem sqrt_records (D D' : Dispatcher) (hD : D.inner = some D') (c : Nat) (e :
   cases hbool : (sqrtPre c e).2.2
   · obtain ⟨Q1, hn, hE⟩ := fF hbool
     simp only [Bool.false_eq_true, ite_false]
-    rw [ctx4_exact_ok D' _ _ _ (by omega) hn (by omega) (by omega)]
+    have := ndig_pos (sqrtPre c e).1
+    rw [ctxF, sqrt_ctx_keep D' (ctxF_ok _) (sqrtPre c e).1 (sqrtPre c e).2.1 (by omega) hn (by omega) (by omega)]
     exact records_ok env _ henv
   · obtain ⟨hn, l, h⟩ := fT hbool
     simp only [ite_true]
-    exact ctx4_round_records D' _ _ hn l h env
+    exact sqrt_ctx_records D' _ _ hn l h env
 
 end DecimalLaws
