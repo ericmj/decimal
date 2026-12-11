@@ -848,6 +848,19 @@ defmodule DecimalTest do
     assert Context.get().flags == []
   end
 
+  test "rem/2 and div_rem/2 give a zero quotient's remainder the smaller exponent" do
+    assert Decimal.rem(~d"-18861647", ~d"99794586.7") == d(-1, 188_616_470, -1)
+    assert Decimal.rem(~d"5", ~d"-7.00") == d(1, 500, -2)
+    assert Decimal.rem(~d"-0e5", ~d"7.0") == d(-1, 0, -1)
+    assert Decimal.div_rem(~d"-18861647", ~d"99794586.7") == {d(-1, 0, 0), d(-1, 188_616_470, -1)}
+    assert Decimal.div_rem(~d"0e5", ~d"-7.0") == {d(-1, 0, 0), d(1, 0, -1)}
+
+    # A zero dividend isn't scaled: 10^10_000_000 raises SystemLimitError.
+    assert Decimal.rem(d(1, 0, 10_000_000), ~d"7") == d(1, 0, 0)
+    assert Decimal.div_rem(d(-1, 0, 10_000_000), ~d"7") == {d(-1, 0, 0), d(-1, 0, 0)}
+    assert Context.get().flags == []
+  end
+
   test "div_rem/2 applies the context to a remainder smaller than the divisor like rem/2" do
     x = ~d"1234567890123456789012345678901234e6144"
     y = ~d"9999999999999999999999999999999999e6144"
@@ -923,7 +936,7 @@ defmodule DecimalTest do
       assert Decimal.div_int(d(1, 5, 1), d(1, 600, 0)) == d(1, 0, 0)
       assert Decimal.div_int(d(1, 5, 2), d(1, 600, 0)) == d(1, 0, 0)
       assert Decimal.div_int(d(1, 7, 2), d(1, 600, 0)) == d(1, 1, 0)
-      assert Decimal.rem(d(-1, 5, 2), d(1, 600, 0)) == d(-1, 5, 2)
+      assert Decimal.rem(d(-1, 5, 2), d(1, 600, 0)) == d(-1, 500, 0)
       assert Decimal.div_int(d(1, 99, 1), d(1, 1, 0)) == d(1, 990, 0)
       assert Context.get().flags == []
 

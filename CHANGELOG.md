@@ -51,6 +51,13 @@
   returned Infinity). The remainder now goes through the context like the
   one from `Decimal.rem/2`, with the same result and signals.
 
+* Fix `Decimal.rem/2` and `Decimal.div_rem/2` returning the dividend with its
+  own exponent as the remainder when the quotient is zero and the dividend has
+  the larger exponent (e.g. `Decimal.rem(Decimal.new("-18861647"),
+  Decimal.new("99794586.7"))` returned `-18861647`). The remainder now has the
+  smaller of the two exponents, `-18861647.0`, as every other remainder does
+  and as the General Decimal Arithmetic spec defines it.
+
 * Fix `Decimal.parse/1` returning `:error` for a string of 8 or more bytes
   that starts with "inf" but not "infinity", e.g.
   `Decimal.parse("Inf,1.5,2.0")`. It now returns Infinity and the rest of the
