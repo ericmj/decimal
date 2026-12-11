@@ -109,11 +109,15 @@ theorem dwr_divRemT (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int) (hs1
   split
   · rename_i z
     have lt0 : A * 10 ^ p < B * 10 ^ q := (Nat.div_eq_zero_iff_lt Dp).mp z
-    apply dwr_true _ 0 _ _ A e1 s1 A e1 s2 B e2 hs1 hs2 rfl rfl (Or.inl rfl)
-    · intro b _ _ _ _ _; simp
+    rw [z, Nat.mul_zero, Nat.sub_zero]
+    apply dwr_true _ 0 _ _ (A * 10 ^ p) (min e1 e2) s1 A e1 s2 B e2 hs1 hs2 rfl rfl (Or.inl rfl)
+    · intro b h1 h2 _ _ _
+      obtain ⟨k, hk1, -, hk3⟩ := shift b h1 h2
+      rw [hk1, hk3, Nat.pow_add, ← Nat.mul_assoc]
+      simp
     · intro b h2 h4
-      obtain ⟨k, hk1, hk2, -⟩ := shift b h4 h2
-      rw [hk1, hk2, Nat.pow_add, Nat.pow_add, ← Nat.mul_assoc, ← Nat.mul_assoc]
+      obtain ⟨k, -, hk2, hk3⟩ := shift b (by omega) h2
+      rw [hk2, hk3, Nat.pow_add, ← Nat.mul_assoc]
       exact Nat.mul_lt_mul_of_pos_right lt0 (pow_pos10 _)
   · rename_i z
     have hdm := Nat.div_add_mod (A * 10 ^ p) (B * 10 ^ q)

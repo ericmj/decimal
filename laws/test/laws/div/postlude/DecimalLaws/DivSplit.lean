@@ -17,7 +17,7 @@ set_option linter.unusedSimpArgs false
 `Decimal.div_int/2` and `Decimal.rem/2` on the operands of `div_rem/2`: from any
 good process dictionary each returns its half of `divRemT` and leaves a good
 dictionary, so calling `div_rem/2`, `div_int/2` and `rem/2` in turn gives the
-same pair.
+same pair. The remainder of `rem/2` has the smaller exponent of the operands.
 -/
 
 namespace DecimalLaws
@@ -31,8 +31,7 @@ def divIntT (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int) : Term :=
 
 /-- What `rem/2` returns. -/
 def remT (s1 : Int) (A : Nat) (e1 : Int) (B : Nat) (e2 : Int) : Term :=
-  if remQ A B e1 e2 = 0 then dec s1 A e1
-  else dec s1 (A * 10 ^ (e1 - min e1 e2).toNat - B * 10 ^ (e2 - min e1 e2).toNat * remQ A B e1 e2 : Nat)
+  dec s1 (A * 10 ^ (e1 - min e1 e2).toNat - B * 10 ^ (e2 - min e1 e2).toNat * remQ A B e1 e2 : Nat)
     (min e1 e2)
 
 theorem divRemT_split (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int) :
@@ -125,12 +124,14 @@ theorem rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (A : 
   · split
     · rename_i heq; simp at heq; omega
     by_cases z : A * 10 ^ p / (B * 10 ^ q) = 0
-    · by_cases hs : s1 = s2 <;>
+    · have hz : A * 10 ^ p < 10 ^ 34 := by have h := hR; rw [z, Nat.mul_zero, Nat.sub_zero] at h; exact h
+      by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
         apply writes_ctx_get <;> intro G <;>
-        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
-        exact ctx4_rem D' _ A e1 hA l1 u1 G
+        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc,
+          Nat.mul_zero, Nat.sub_zero] <;>
+        exact zero_rem_writes D' _ A e1 _ B e2 p hp hz (by omega) (by omega) G
     · by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
@@ -156,6 +157,29 @@ theorem div_rem_split (x y : Term) (requires : «div_rem_split:requires/2» x y 
   apply writes_bind (div_int_writes _ _ hD s1 A e1 s2 B e2 hA hB0 hB fits)
   apply writes_bind (rem_writes _ _ hD s1 A e1 s2 B e2 hA hB0 hB l1 u1 l2 u2 fits)
   rw [divRemT_split, Erlang.erlang.«==/2_self»]
+  exact writes_ok _
+
+open Elixir.Decimal.DivLawsTest in
+theorem rem_exponent (x y : Term) (requires : «rem_exponent:requires/2» x y = .ok Term.true) :
+    ∃ bound : Nat, ∀ depth : Nat, bound ≤ depth →
+      Lynx.sequential (Lynx.apply «rem_exponent:ensures/2» Erlang.program.fun_table depth x y) =
+        Lynx.Outcome.ok Lynx.Term.true := by
+  have same : «rem_exponent:requires/2» x y = «div_rem_identity:requires/2» x y := by
+    unfold «rem_exponent:requires/2» «div_rem_identity:requires/2»; rfl
+  rw [same] at requires
+  obtain ⟨s1, A, e1, s2, B, e2, -, -, hA, hB0, hB, l1, u1, l2, u2, fits, rfl, rfl⟩ := div_rem_req requires
+  refine ⟨1, fun depth hd => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ n, depth = n + 1 := ⟨depth - 1, by omega⟩
+  have hD := ofTable_inner Erlang.program.fun_table n
+  apply seq_writes
+  simp only [Lynx.apply_eq, «rem_exponent:ensures/2», decimal_tuple, ofExcept_ok_bind, bind_assoc]
+  apply writes_bind (rem_writes _ _ hD s1 A e1 s2 B e2 hA hB0 hB l1 u1 l2 u2 fits)
+  have x3 : Erlang.erlang.«element/2» (.integer 3) (.tuple #[.integer s1, .integer A, .integer e1]) =
+      .ok (.integer e1) := id rfl
+  have y3 : Erlang.erlang.«element/2» (.integer 3) (.tuple #[.integer s2, .integer B, .integer e2]) =
+      .ok (.integer e2) := id rfl
+  simp only [remT, dec_keys_exp, rpure, rok_bind, x3, y3, min_int, ofExcept_ok_bind, cmp_eq, decide_true,
+    boolT_true, rofe]
   exact writes_ok _
 
 end DecimalLaws

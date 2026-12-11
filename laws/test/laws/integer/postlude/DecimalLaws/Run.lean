@@ -67,6 +67,12 @@ theorem exact_rem_eq (d : Dispatcher) (s1 s2 s : Int) (c1 c2 : Nat) (q : Int) (F
     Lynx.Except.pure_eq_ok, Lynx.Result.ofExcept_ok, rok_bind, Erlang.erlang.«-/2_integers», min_int,
     Int.min_self, Lynx.Result.pure_eq_ok]
 
+theorem zero_quotient_rem_eq (d : Dispatcher) (s1 s2 : Int) (c1 c2 : Nat) (F : Term) :
+    «zero_quotient_rem/3» d (newT s1 c1) (newT s2 c2) F = «context/4» d (newT s1 c1) .nil (.atom "false") F := by
+  rw [«zero_quotient_rem/3»]
+  dl_maps
+  simp [cmp_gt]
+
 /-- What `rem/2` returns. -/
 abbrev remT (s1 : Int) (c1 c2 : Nat) : Term :=
   if c1 < c2 then newT s1 c1 else dec s1 ((c1 % c2 : Nat) : Int) 0
@@ -97,7 +103,7 @@ theorem rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : 
       simp only [Lynx.Result.pure_eq_ok, rok_bind, intdiv_spec _ c1 c2 h2 h1 h2', Lynx.Result.ofExcept_ok] <;>
       by_cases lt : c1 < c2 <;>
       simp only [lt, ↓reduceIte, rok_bind, Lynx.Result.ofExcept_ok, Lynx.Result.pure_eq_ok, remT,
-        exact_rem_eq, hr] <;>
+        exact_rem_eq, zero_quotient_rem_eq, hr] <;>
       (first | erw [ctx4_new _ _ _ _ h1] | erw [ctx4_dec _ _ _ _ hr']) <;> rfl
 
 theorem div_rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c1 : Int) < 10 ^ 34)
@@ -125,7 +131,7 @@ theorem div_rem_run (n : Nat) (s1 s2 : Int) (c1 c2 : Nat) (h2 : 0 < c2) (h1 : (c
       simp only [Lynx.Result.pure_eq_ok, rok_bind, intdiv_spec _ c1 c2 h2 h1 h2', Lynx.Result.ofExcept_ok] <;>
       by_cases lt : c1 < c2 <;>
       simp only [lt, ↓reduceIte, rok_bind, bind_assoc, Erlang.erlang.«-/2_integers», Lynx.Result.ofExcept_ok,
-        Lynx.Result.pure_eq_ok, Int.sub_self, divT, qsign, hs, remT, exact_rem_eq, hr] <;>
+        Lynx.Result.pure_eq_ok, Int.sub_self, divT, qsign, hs, remT, exact_rem_eq, zero_quotient_rem_eq, hr] <;>
       (repeat (first | erw [ctx4_dec_zero] | erw [ctx4_dec _ _ _ _ hr'] | erw [ctx4_new _ _ _ _ h1] |
         simp only [rok_bind, bind_assoc]))
 

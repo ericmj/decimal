@@ -55,6 +55,15 @@ defmodule Decimal.DivLawsTest do
       exact DecimalLaws.div_rem_split x y requires
       """
 
+    law rem_exponent(x, y),
+      requires:
+        representable?(x) and representable?(y) and elem(y, 1) != 0 and
+          quotient_fits?(decimal(x), decimal(y)),
+      ensures: Decimal.rem(decimal(x), decimal(y)).exp == min(elem(x, 2), elem(y, 2)),
+      proof: ~LEAN"""
+      exact DecimalLaws.rem_exponent x y requires
+      """
+
     law div_mult(x, y),
       requires:
         finite?(x) and finite?(y) and elem(y, 1) != 0 and representable?(product(x, y)) and

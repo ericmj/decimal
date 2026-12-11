@@ -16,8 +16,8 @@ set_option linter.unusedSimpArgs false
 `Decimal.div_rem/2` on representable operands whose integer quotient has at
 most 34 digits. With both aligned at the smaller exponent, as `N` and `D`, the
 quotient is `N / D` and the remainder `N - D * (N / D)` at that exponent, which
-`context/4` returns as is; a zero quotient has exponent 0 and leaves the
-dividend, which `context/4` returns as is, as the remainder.
+`context/4` returns as is; a zero quotient has exponent 0, and the remainder is
+then `N` at that exponent.
 -/
 
 namespace DecimalLaws
@@ -48,12 +48,42 @@ theorem exact_rem_gen (d : Dispatcher) (s1 : Int) (A : Nat) (e1 s2 : Int) (B : N
   simp only [dec_keys_struct, dec_keys_coef, dec_keys4, dec_keys3, Erlang.erlang.«*/2_integers», rofe, rok_bind,
     add_align_spec, Erlang.erlang.«-/2_integers», min_int, rpure]
 
+theorem update_coef_dec (s c e c' : Int) :
+    Erlang.maps.«update/3» (.atom "coef") (.integer c') (dec s c e) = .ok (dec s c' e) := id rfl
+
+theorem zero_quotient_rem_gen (d : Dispatcher) (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int)
+    (F : Term) :
+    «zero_quotient_rem/3» d (dec s1 A e1) (dec s2 B e2) F =
+      «context/4» d (dec s1 ((A : Int) * 10 ^ (e1 - min e1 e2).toNat) (min e1 e2)) .nil (.atom "false") F := by
+  unfold «zero_quotient_rem/3»
+  simp only [dec_keys3, dec_keys_struct_exp, cmp_gt, rofe, Result.guard_eq, Result.tryWith_ok]
+  by_cases gt : e2 < e1
+  · obtain ⟨j, hj⟩ : ∃ j : Nat, e1 - e2 = j := ⟨(e1 - e2).toNat, by omega⟩
+    rw [decide_eq_true gt, boolT_true, show min e1 e2 = e2 by omega, hj]
+    simp only [cmp_eq, rofe, rok_bind, Erlang.erlang.«-/2_integers», hj, pow10_nat, Erlang.erlang.«*/2_integers»,
+      Int.toNat_natCast, is_map_dec, Result.guard_eq, Result.tryWith_ok, Term.true]
+    by_cases a0 : (A : Int) = 0
+    · simp only [a0, decide_true, boolT_true, rpure, rok_bind, update_coef_dec, update_exp_dec, rofe, Int.zero_mul]
+    · simp only [a0, decide_false, boolT_false, rok_bind, update_coef_dec, update_exp_dec, rofe]
+  · rw [decide_eq_false gt, boolT_false, show min e1 e2 = e1 by omega]
+    simp
+
 theorem ctx4_rem (d : Dispatcher) (s : Int) (R : Nat) (e : Int) (hR : R < 10 ^ 34) (lo : -6176 ≤ e)
     (hi : e ≤ 6111) (G : List String) :
     Writes («context/4» d (dec s R e) .nil (.atom "false") (ctxF (atoms G))) (dec s R e) := by
   have hn := ndig_le_of_lt R 34 (by omega) hR
   simp only [«context/4», ctx_keys_struct]
   exact ctx5_writes d s R e [] (by simp [okSigs]) (.atom "nil") (Or.inl ⟨rfl, rfl⟩) hn lo (by omega) G
+
+/-- With a zero quotient the remainder is the dividend at the smaller exponent. -/
+theorem zero_rem_writes (d : Dispatcher) (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int) (p : Nat)
+    (hp : e1 - min e1 e2 = p) (hR : A * 10 ^ p < 10 ^ 34) (lo : -6176 ≤ min e1 e2) (hi : min e1 e2 ≤ 6111)
+    (G : List String) :
+    Writes («zero_quotient_rem/3» d (dec s1 A e1) (dec s2 B e2) (ctxF (atoms G)))
+      (dec s1 ((A * 10 ^ p : Nat) : Int) (min e1 e2)) := by
+  rw [zero_quotient_rem_gen, show (e1 - min e1 e2).toNat = p by omega,
+    show (A : Int) * 10 ^ p = ((A * 10 ^ p : Nat) : Int) by push_cast; rfl]
+  exact ctx4_rem d s1 _ _ hR lo hi G
 
 theorem ctx4_zero (d : Dispatcher) (s : Int) (G : List String) :
     Writes («context/4» d (dec s 0 0) .nil (.atom "false") (ctxF (atoms G))) (dec s 0 0) :=
@@ -65,7 +95,9 @@ def remQ (A B : Nat) (e1 e2 : Int) : Nat :=
 
 /-- What `div_rem/2` returns. -/
 def divRemT (s1 : Int) (A : Nat) (e1 s2 : Int) (B : Nat) (e2 : Int) : Term :=
-  if remQ A B e1 e2 = 0 then .tuple #[dec (divSign s1 s2) 0 0, dec s1 A e1]
+  if remQ A B e1 e2 = 0 then .tuple #[dec (divSign s1 s2) 0 0,
+    dec s1 (A * 10 ^ (e1 - min e1 e2).toNat - B * 10 ^ (e2 - min e1 e2).toNat * remQ A B e1 e2 : Nat)
+      (min e1 e2)]
   else .tuple #[dec (divSign s1 s2) (remQ A B e1 e2) 0,
     dec s1 (A * 10 ^ (e1 - min e1 e2).toNat - B * 10 ^ (e2 - min e1 e2).toNat * remQ A B e1 e2 : Nat)
       (min e1 e2)]
@@ -114,21 +146,27 @@ theorem div_rem_writes (D D' : Dispatcher) (hD : D.inner = some D') (s1 : Int) (
     rename_i heq _ _ _ _
     have a0 : A = 0 := by simp at heq; omega
     have z : A * 10 ^ p / (B * 10 ^ q) = 0 := by subst a0; simp
+    have hz : A * 10 ^ p < 10 ^ 34 := by have h := hR; rw [z, Nat.mul_zero, Nat.sub_zero] at h; exact h
     by_cases hs : s1 = s2 <;>
       simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
         rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
       apply writes_ctx_get <;> intro G <;>
-      simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
-      exact writes_bind (ctx4_zero D' _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
+      simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc,
+        Nat.mul_zero, Nat.sub_zero] <;>
+      exact writes_bind (ctx4_zero D' _ G)
+        (writes_bind (zero_rem_writes D' _ A e1 _ B e2 p hp hz (by omega) (by omega) G) (writes_ok _))
   · split
     · rename_i heq; simp at heq; omega
     by_cases z : A * 10 ^ p / (B * 10 ^ q) = 0
-    · by_cases hs : s1 = s2 <;>
+    · have hz : A * 10 ^ p < 10 ^ 34 := by have h := hR; rw [z, Nat.mul_zero, Nat.sub_zero] at h; exact h
+      by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
         apply writes_ctx_get <;> intro G <;>
-        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc] <;>
-        exact writes_bind (ctx4_zero D' _ G) (writes_bind (ctx4_rem D' _ A e1 hA l1 u1 G) (writes_ok _))
+        simp only [ctx_keys_precision, rpure, rok_bind, ID, ofExcept_ok_bind, z, ↓reduceIte, bind_assoc,
+          Nat.mul_zero, Nat.sub_zero] <;>
+        exact writes_bind (ctx4_zero D' _ G)
+          (writes_bind (zero_rem_writes D' _ A e1 _ B e2 p hp hz (by omega) (by omega) G) (writes_ok _))
     · by_cases hs : s1 = s2 <;>
         simp only [hs, divSign, Erlang.erlang.«==/2_integers», ↓reduceIte, Term.true, Term.false,
           rofe, rok_bind, bind_assoc, rpure] at ID ⊢ <;>
