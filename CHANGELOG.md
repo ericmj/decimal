@@ -127,6 +127,12 @@
   Arithmetic spec defines it, so that call returns `-0E-6176` with the
   default context. With an `emin` of `:infinity` the exponent is unchanged.
 
+* Fix `Decimal.div/2` signalling `:inexact` for an exact quotient with more
+  digits than the precision when the digits rounded off are all zeros (e.g.
+  `Decimal.div(12345678000, 1)` at precision 9 returned `1.23456780E+10` and
+  raised `Decimal.Error` when `:inexact` was trapped). It now signals only
+  `:rounded`, as the General Decimal Arithmetic spec defines it.
+
 ## v3.2.0 (2026-10-10)
 
 ### Enhancements
