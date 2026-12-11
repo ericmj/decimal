@@ -109,14 +109,14 @@ theorem fl_some {o : Option FiniteFloat} (h : o.isSome) : ∃ v, o = some v := b
   | some v => exact ⟨v, rfl⟩
 
 set_option exponentiation.threshold 1024 in
-/-- A product of floats from `1 / 4` up to `2 ^ 250` in magnitude, within its
+/-- A product of floats from `1 / 4` up to `2 ^ 1000` in magnitude, within its
 relative error. -/
 theorem fl_mul_spec (x y : FiniteFloat) (hx : x.negative = false) (hy : y.negative = false)
-    (lo : 1 / 4 ≤ x.magnitude * y.magnitude) (hi : x.magnitude * y.magnitude ≤ ((2 ^ 250 : Nat) : Rat)) :
+    (lo : 1 / 4 ≤ x.magnitude * y.magnitude) (hi : x.magnitude * y.magnitude ≤ ((2 ^ 1000 : Nat) : Rat)) :
     ∃ p : FiniteFloat, x.mul y = some p ∧ p.negative = false ∧
       (2 ^ 53 - 1) * (x.magnitude * y.magnitude) ≤ 2 ^ 53 * p.magnitude ∧
       2 ^ 53 * p.magnitude ≤ (2 ^ 53 + 1) * (x.magnitude * y.magnitude) := by
-  have bound : ((2 ^ 250 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
+  have bound : ((2 ^ 1000 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
   obtain ⟨p, hp⟩ := fl_some (FiniteFloat.mul_isSome_of_lt x y (Std.lt_of_le_of_lt hi bound))
   have tiny := fl_tiny
   obtain ⟨b1, b2, hn⟩ := FiniteFloat.mul_bounds hp (by grind)
@@ -215,29 +215,85 @@ theorem chainB (k N x e q m : Rat) (hk : 1 ≤ k) (hN : 0 ≤ N) (he : 0 ≤ e) 
   apply Rat.le_of_mul_le_mul_left _ k5
   grind
 
-theorem fpow10_nat (s : Nat) (h1 : 17 ≤ s) (h2 : s ≤ 34) :
-    ∃ P : FiniteFloat, «float_pow10/1» (.integer s) = .ok (.float P) ∧ P.negative = false ∧
-      1075 ≤ P.exponent.val ∧
-      (2 ^ 53 - 1) * 10 ^ s ≤ 2 ^ 53 * ((2 ^ 52 + P.fraction.val) * 2 ^ (P.exponent.val - 1075)) ∧
-      1 ≤ (2 ^ 52 + P.fraction.val) * 2 ^ (P.exponent.val - 1075) ∧
-      (2 ^ 52 + P.fraction.val) * 2 ^ (P.exponent.val - 1075) ≤ 10 ^ 35 := by
-  have : s = 17 ∨ s = 18 ∨ s = 19 ∨ s = 20 ∨ s = 21 ∨ s = 22 ∨ s = 23 ∨ s = 24 ∨ s = 25 ∨ s = 26 ∨
-      s = 27 ∨ s = 28 ∨ s = 29 ∨ s = 30 ∨ s = 31 ∨ s = 32 ∨ s = 33 ∨ s = 34 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl
-  all_goals exact ⟨_, rfl, rfl, by decide, by decide, by decide, by decide⟩
+/-- The bounds `fpow10_spec` states of the float that `float_pow10/1` returns
+for `s`, on the integers of its exponent and fraction. -/
+def fp10Ok (s : Nat) : Bool :=
+  match «float_pow10/1» (.integer s) with
+  | .ok (.float P) =>
+    !P.negative && decide (P.exponent.val ≠ 0) &&
+      if 1075 ≤ P.exponent.val then
+        decide ((2 ^ 53 - 1) * 10 ^ s ≤ 2 ^ 53 * ((2 ^ 52 + P.fraction.val) * 2 ^ (P.exponent.val - 1075))) &&
+          decide (1 ≤ (2 ^ 52 + P.fraction.val) * 2 ^ (P.exponent.val - 1075)) &&
+          decide ((2 ^ 52 + P.fraction.val) * 2 ^ (P.exponent.val - 1075) ≤ 10 ^ 141)
+      else
+        decide ((2 ^ 53 - 1) * 10 ^ s * 2 ^ (1075 - P.exponent.val) ≤ 2 ^ 53 * (2 ^ 52 + P.fraction.val)) &&
+          decide (2 ^ (1075 - P.exponent.val) ≤ 2 ^ 52 + P.fraction.val) &&
+          decide (2 ^ 52 + P.fraction.val ≤ 10 ^ 141 * 2 ^ (1075 - P.exponent.val))
+  | _ => false
+
+set_option exponentiation.threshold 1024 in
+theorem fp10Ok_all : ∀ s, s < 141 → fp10Ok s = true := by decide +kernel
+
+/-- A float of a nonzero exponent up to 1075 is its fraction with the hidden
+bit over a power of two. -/
+theorem fl_mag_small (v : FiniteFloat) (h0 : v.exponent.val ≠ 0) (h : v.exponent.val ≤ 1075) :
+    v.magnitude * ((2 ^ (1075 - v.exponent.val) : Nat) : Rat) = (((2 ^ 52 + v.fraction.val : Nat)) : Rat) := by
+  have k0 : ((2 ^ (1075 - v.exponent.val) : Nat) : Rat) ≠ 0 := by
+    have : 0 < 2 ^ (1075 - v.exponent.val) := Nat.pow_pos (by decide)
+    exact_mod_cast (Nat.pos_iff_ne_zero.mp this)
+  unfold FiniteFloat.magnitude
+  rw [ite_eq_right_of_eq_false _ _ (by simp; omega),
+    show Int.ofNat v.exponent.val - 1075 = -((1075 - v.exponent.val : Nat) : Int) by
+      simp only [Int.ofNat_eq_natCast]; omega,
+    Rat.zpow_neg, Rat.zpow_natCast, Rat.mul_assoc, rat_two_pow, Rat.inv_mul_cancel _ k0, Rat.mul_one,
+    Rat.natCast_add]
+
+theorem rat_le_scaled (X Y A K : Nat) (m : Rat) (hK : 0 < K) (hm : m * (K : Rat) = (A : Rat))
+    (h : X * K ≤ Y * A) : (X : Rat) ≤ (Y : Rat) * m := by
+  have k : (0 : Rat) < (K : Rat) := by exact_mod_cast hK
+  apply Rat.le_of_mul_le_mul_right _ k
+  rw [Rat.mul_assoc, hm, ← Rat.natCast_mul, ← Rat.natCast_mul]
+  exact rat_cast_le h
+
+theorem rat_scaled_le (Y A K : Nat) (m : Rat) (hK : 0 < K) (hm : m * (K : Rat) = (A : Rat))
+    (h : A ≤ Y * K) : m ≤ (Y : Rat) := by
+  have k : (0 : Rat) < (K : Rat) := by exact_mod_cast hK
+  apply Rat.le_of_mul_le_mul_right _ k
+  rw [hm, ← Rat.natCast_mul]
+  exact rat_cast_le h
 
 /-- `float_pow10/1` is `10 ^ s` within a relative `2 ^ -53`. -/
-theorem fpow10_spec (s : Nat) (h1 : 17 ≤ s) (h2 : s ≤ 34) :
+theorem fpow10_spec (s : Nat) (h2 : s ≤ 140) :
     ∃ P : FiniteFloat, «float_pow10/1» (.integer s) = .ok (.float P) ∧ P.negative = false ∧
       (2 ^ 53 - 1) * ((10 ^ s : Nat) : Rat) ≤ 2 ^ 53 * P.magnitude ∧ 1 ≤ P.magnitude ∧
-      P.magnitude ≤ ((10 ^ 35 : Nat) : Rat) := by
-  obtain ⟨P, hP, hn, hE, a, b, c⟩ := fpow10_nat s h1 h2
-  refine ⟨P, hP, hn, ?_, ?_, ?_⟩ <;> rw [fl_mag_big P hE]
-  · rw [rat_d53, rat_two_pow, ← Rat.natCast_mul, ← Rat.natCast_mul]
-    exact rat_cast_le a
-  · exact rat_cast_le (a := 1) b
-  · exact rat_cast_le c
+      P.magnitude ≤ ((10 ^ 141 : Nat) : Rat) := by
+  have ok := fp10Ok_all s (by omega)
+  unfold fp10Ok at ok
+  split at ok
+  · rename_i P hP
+    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at ok
+    obtain ⟨⟨hn, h0⟩, hb⟩ := ok
+    refine ⟨P, hP, hn, ?_⟩
+    have d53 := rat_d53
+    have t53 : (2 : Rat) ^ 53 = ((2 ^ 53 : Nat) : Rat) := rat_two_pow 53
+    by_cases big : 1075 ≤ P.exponent.val
+    · simp only [big, ite_true] at hb
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+      obtain ⟨⟨a, b⟩, c⟩ := hb
+      rw [fl_mag_big P big, d53, t53, ← Rat.natCast_mul, ← Rat.natCast_mul]
+      exact ⟨rat_cast_le a, rat_cast_le (a := 1) b, rat_cast_le c⟩
+    · simp only [big, ite_false] at hb
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+      obtain ⟨⟨a, b⟩, c⟩ := hb
+      have hm := fl_mag_small P h0 (by omega)
+      have hK : 0 < 2 ^ (1075 - P.exponent.val) := Nat.pow_pos (by decide)
+      rw [d53, t53]
+      refine ⟨by rw [← Rat.natCast_mul]; exact rat_le_scaled _ _ _ _ _ hK hm a, ?_, rat_scaled_le _ _ _ _ hK hm c⟩
+      have := rat_le_scaled 1 1 _ _ _ hK hm (by rw [Nat.one_mul, Nat.one_mul]; exact b)
+      have e1 : ((1 : Nat) : Rat) = 1 := rfl
+      rw [e1, Rat.one_mul] at this
+      exact this
+  · cases ok
 
 theorem trunc_floor (v : FiniteFloat) (h : 0 ≤ v.toRat) :
     Erlang.erlang.«trunc/1» (.float v) = .ok (.integer v.toRat.floor) := by
@@ -278,11 +334,11 @@ theorem fl_margin_mag : (⟨false, 1023, 4504⟩ : FiniteFloat).magnitude * 4503
 
 set_option exponentiation.threshold 1024 in
 /-- A nonnegative integer times `1.0`, a float within a relative `2 ^ -53` of it. -/
-theorem fl_int_one (N : Nat) (h1 : 1 ≤ N) (h2 : N ≤ 2 ^ 249) :
+theorem fl_int_one (N : Nat) (h1 : 1 ≤ N) (h2 : N ≤ 2 ^ 999) :
     ∃ p : FiniteFloat, Erlang.erlang.«*/2» (.integer N) (.float ⟨false, 1023, 0⟩) = .ok (.float p) ∧
       p.negative = false ∧ (2 ^ 53 - 1) * (N : Rat) ≤ 2 ^ 53 * p.magnitude ∧
-      p.magnitude ≤ ((2 ^ 250 : Nat) : Rat) ∧ (N ≤ 2 ^ 53 → p.magnitude = N) := by
-  have bound : ((2 ^ 249 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
+      p.magnitude ≤ ((2 ^ 1000 : Nat) : Rat) ∧ (N ≤ 2 ^ 53 → p.magnitude = N) := by
+  have bound : ((2 ^ 999 : Nat) : Rat) < 2 ^ 1024 - 2 ^ 970 := by decide +kernel
   obtain ⟨x, hx⟩ := fl_some (FiniteFloat.ofInt_isSome (N : Int)
     (by simp only [Int.natAbs_natCast]; exact Std.lt_of_le_of_lt (Rat.natCast_le_natCast.mpr h2) bound))
   obtain ⟨b1, b2, hn⟩ := FiniteFloat.ofInt_bounds hx
@@ -290,10 +346,10 @@ theorem fl_int_one (N : Nat) (h1 : 1 ≤ N) (h2 : N ≤ 2 ^ 249) :
   simp only [Int.natAbs_natCast] at b1 b2
   have e53 := rat_e53
   have c249 := rat_cast_le h2
-  have e250 : ((2 ^ 250 : Nat) : Rat) = 2 * ((2 ^ 249 : Nat) : Rat) := by
+  have e250 : ((2 ^ 1000 : Nat) : Rat) = 2 * ((2 ^ 999 : Nat) : Rat) := by
     rw [← Rat.natCast_ofNat, ← Rat.natCast_mul]
   have n1 := rat_cast_le h1
-  have hi : x.magnitude ≤ ((2 ^ 250 : Nat) : Rat) := by
+  have hi : x.magnitude ≤ ((2 ^ 1000 : Nat) : Rat) := by
     simp only [Rat.natCast_ofNat] at n1; grind
   have lo : 1 / 4 ≤ x.magnitude := by simp only [Rat.natCast_ofNat] at n1; grind
   have one := fl_one_mag
@@ -360,12 +416,13 @@ theorem ar_cast_mul (a b : Nat) : ((a * b : Nat) : Rat) = (a : Rat) * (b : Rat) 
 theorem ar_two_cast (a : Nat) : 2 * (a : Rat) = ((2 * a : Nat) : Rat) := by
   rw [Rat.natCast_mul]; rfl
 
+set_option exponentiation.threshold 1024 in
 /-- The seed of a coefficient up to `2 ^ 53` from its root and `float_pow10/1`. -/
 theorem seedA_spec (c : Nat) (h1 : 1 ≤ c) (h2 : c ≤ 2 ^ 53) :
     ∃ p est : FiniteFloat,
       Erlang.erlang.«*/2» (.integer c) (.float ⟨false, 1023, 0⟩) = .ok (.float p) ∧
       Erlang.math.«sqrt/1» (.float p) = .ok (.float est) ∧ 0 ≤ est.toRat ∧
-      ∀ s : Nat, 17 ≤ s → s ≤ 34 → ∃ P q1 q2 : FiniteFloat,
+      ∀ s : Nat, s ≤ 140 → ∃ P q1 q2 : FiniteFloat,
         «float_pow10/1» (.integer s) = .ok (.float P) ∧
         Erlang.erlang.«*/2» (.float est) (.float P) = .ok (.float q1) ∧
         Erlang.erlang.«*/2» (.float q1) (.float ⟨false, 1023, 4504⟩) = .ok (.float q2) ∧
@@ -373,8 +430,8 @@ theorem seedA_spec (c : Nat) (h1 : 1 ≤ c) (h2 : c ≤ 2 ^ 53) :
   obtain ⟨p, hp, pn, -, -, pe⟩ := fl_int_one c h1 (Nat.le_trans h2 (Nat.pow_le_pow_right (by decide) (by decide)))
   have pe := pe h2
   obtain ⟨est, he, en, eb1, eb2⟩ := fl_sqrt_spec p pn
-  refine ⟨p, est, hp, he, fl_nonneg_toRat est en, fun s s1 s2 => ?_⟩
-  obtain ⟨P, hP, Pn, Pb, P1, P2⟩ := fpow10_spec s s1 s2
+  refine ⟨p, est, hp, he, fl_nonneg_toRat est en, fun s s2 => ?_⟩
+  obtain ⟨P, hP, Pn, Pb, P1, P2⟩ := fpow10_spec s s2
   obtain ⟨h0, h4, h2', h4', h0', h1', h42, h21⟩ := ar_half
   rw [pe] at eb1 eb2
   have n1 : (1 : Rat) ≤ (c : Rat) := rat_cast_le h1
@@ -389,7 +446,7 @@ theorem seedA_spec (c : Nat) (h1 : 1 ≤ c) (h2 : c ≤ 2 ^ 53) :
   rw [h2'] at eP_lo
   have eP_hi := rat_mul_le _ _ _ _ ehi P2 (rat_cast_nonneg _) Pm
   rw [← ar_cast_mul] at eP_hi
-  have c250 : ((2 ^ 28 * 10 ^ 35 : Nat) : Rat) ≤ ((2 ^ 250 : Nat) : Rat) := rat_cast_le (by decide)
+  have c250 : ((2 ^ 28 * 10 ^ 141 : Nat) : Rat) ≤ ((2 ^ 1000 : Nat) : Rat) := rat_cast_le (by decide)
   obtain ⟨q1, hq1, q1n, q1b1, q1b2⟩ := fl_mul_spec est P en Pn (Std.le_trans h42 eP_lo)
     (Std.le_trans eP_hi c250)
   obtain ⟨q1lo, q1hi⟩ := ar_rel _ _ _ _ eP_lo eP_hi h0 q1b1 q1b2
@@ -398,7 +455,7 @@ theorem seedA_spec (c : Nat) (h1 : 1 ≤ c) (h2 : c ≤ 2 ^ 53) :
   have qM_lo := rat_mul_le _ _ _ _ q1lo Mlo (fl_mag_nonneg q1) h1'
   rw [h4'] at qM_lo
   have qM_hi := rat_mul_le _ _ _ _ q1hi Mhi (by rw [ar_two_cast]; exact rat_cast_nonneg _) (fl_mag_nonneg _)
-  have c250' : 2 * ((2 ^ 28 * 10 ^ 35 : Nat) : Rat) * 2 ≤ ((2 ^ 250 : Nat) : Rat) := by
+  have c250' : 2 * ((2 ^ 28 * 10 ^ 141 : Nat) : Rat) * 2 ≤ ((2 ^ 1000 : Nat) : Rat) := by
     rw [ar_two_cast, show (2 : Rat) = ((2 : Nat) : Rat) from rfl, ← ar_cast_mul]
     exact rat_cast_le (by decide)
   obtain ⟨q2, hq2, q2n, q2b1, -⟩ := fl_mul_spec q1 ⟨false, 1023, 4504⟩ q1n rfl qM_lo
@@ -413,14 +470,15 @@ theorem seedA_spec (c : Nat) (h1 : 1 ≤ c) (h2 : c ≤ 2 ^ 53) :
     rw [← Rat.natCast_mul, ← Rat.natCast_mul, ← Nat.pow_add, show s + s = 2 * s by omega]
   rw [e]; exact ch
 
-/-- The seed of a scaled operand below `10 ^ 70` from its root. -/
-theorem seedB_spec (N : Nat) (h1 : 1 ≤ N) (h2 : N < 10 ^ 70) :
+set_option exponentiation.threshold 1024 in
+/-- The seed of a scaled operand below `10 ^ 300` from its root. -/
+theorem seedB_spec (N : Nat) (h1 : 1 ≤ N) (h2 : N < 10 ^ 300) :
     ∃ p est q : FiniteFloat,
       Erlang.erlang.«*/2» (.integer N) (.float ⟨false, 1023, 0⟩) = .ok (.float p) ∧
       Erlang.math.«sqrt/1» (.float p) = .ok (.float est) ∧
       Erlang.erlang.«*/2» (.float est) (.float ⟨false, 1023, 4504⟩) = .ok (.float q) ∧
       0 ≤ q.toRat ∧ (N : Rat) ≤ q.toRat * q.toRat := by
-  have h249 : N ≤ 2 ^ 249 := Nat.le_trans (Nat.le_of_lt h2) (by decide)
+  have h249 : N ≤ 2 ^ 999 := Nat.le_trans (Nat.le_of_lt h2) (by decide)
   obtain ⟨p, hp, pn, pb, phi, -⟩ := fl_int_one N h1 h249
   obtain ⟨est, he, en, eb1, eb2⟩ := fl_sqrt_spec p pn
   obtain ⟨h0, h4, h2', h4', h0', h1', h42, h21⟩ := ar_half
@@ -429,14 +487,14 @@ theorem seedB_spec (N : Nat) (h1 : 1 ≤ N) (h2 : N < 10 ^ 70) :
   have plo := ar_lo _ _ _ n1 h1' pb
   obtain ⟨ee_lo, ee_hi⟩ := ar_root _ est.magnitude _ plo phi eb1 eb2
   have elo : 1 / 2 ≤ est.magnitude := rat_le_of_sq _ _ em ee_lo
-  have ehi : est.magnitude ≤ ((2 ^ 126 : Nat) : Rat) := by
+  have ehi : est.magnitude ≤ ((2 ^ 501 : Nat) : Rat) := by
     apply rat_le_of_sq _ _ (rat_cast_nonneg _) (Std.le_trans ee_hi _)
     rw [ar_two_cast, ← ar_cast_mul]; exact rat_cast_le (by decide)
   obtain ⟨Mlo, Mhi⟩ := ar_margin _ fl_margin_mag
   have eM_lo := rat_mul_le _ _ _ _ elo Mlo em h1'
   rw [h2'] at eM_lo
   have eM_hi := rat_mul_le _ _ _ _ ehi Mhi (rat_cast_nonneg _) (fl_mag_nonneg _)
-  have c250 : ((2 ^ 126 : Nat) : Rat) * 2 ≤ ((2 ^ 250 : Nat) : Rat) := by
+  have c250 : ((2 ^ 501 : Nat) : Rat) * 2 ≤ ((2 ^ 1000 : Nat) : Rat) := by
     rw [show (2 : Rat) = ((2 : Nat) : Rat) from rfl, ← ar_cast_mul]
     exact rat_cast_le (by decide)
   obtain ⟨q, hq, qn, qb1, -⟩ := fl_mul_spec est ⟨false, 1023, 4504⟩ en rfl (Std.le_trans h42 eM_lo)

@@ -82,7 +82,8 @@ set_option exponentiation.threshold 300 in
 integer square root. -/
 theorem sqrt_seed_code (N : Nat) (h1 : 1 ≤ N) (h2 : N < 10 ^ 70) :
     ∃ t : Nat, «sqrt_seed/2» (.integer N) (.integer 34) = .ok (.integer t) ∧ Nat.sqrt N ≤ t := by
-  obtain ⟨p, est, q, hp, he, hq, qn, qb⟩ := seedB_spec N h1 h2
+  obtain ⟨p, est, q, hp, he, hq, qn, qb⟩ := seedB_spec N h1
+    (Nat.lt_of_lt_of_le h2 (Nat.pow_le_pow_right (by decide) (by decide)))
   obtain ⟨t, ht, tb⟩ := trunc_seed q qn _ qb
   have h300 : (N : Int) < 10 ^ 300 := by
     have : (10 : Nat) ^ 70 < 10 ^ 300 := Nat.pow_lt_pow_right (by decide) (by decide)
@@ -105,7 +106,7 @@ theorem do_sqrt4_code (D : Dispatcher) (c s : Nat) (e : Int) (ctx : Term) (hc : 
   have hN1 : 1 ≤ c * 10 ^ (2 * s) := Nat.le_trans hc (Nat.le_mul_of_pos_right _ (Nat.pow_pos (by omega)))
   by_cases hA : c ≤ 2 ^ 53
   · obtain ⟨p, est, hp, he, en, hs⟩ := seedA_spec c hc hA
-    obtain ⟨P, q1, q2, hP, hq1, hq2, q2n, q2b⟩ := hs s hs1 hs2
+    obtain ⟨P, q1, q2, hP, hq1, hq2, q2n, q2b⟩ := hs s (by omega)
     obtain ⟨t, ht, tb⟩ := trunc_seed q2 q2n _ q2b
     rw [«do_sqrt/4»]
     simp only [Erlang.erlang.«=</2_integers», Erlang.erlang.«>=/2_integers», Result.ofExcept_ok,

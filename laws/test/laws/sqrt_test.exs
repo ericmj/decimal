@@ -7,6 +7,8 @@ defmodule Decimal.SqrtLawsTest do
   # Lean checks the laws of the group for longer than ExUnit's default timeout.
   @moduletag timeout: 1_800_000
 
+  @modes [:down, :half_up, :half_even, :ceiling, :floor, :half_down, :up]
+
   laws "sqrt" do
     cutoffs()
     termination_suffix &Decimal.sqrt_loop/2, ~LEAN"partial_fixpoint"
@@ -29,6 +31,22 @@ defmodule Decimal.SqrtLawsTest do
       ensures: correctly_rooted?(Decimal.sqrt(decimal(x)), x),
       proof: ~LEAN"""
       exact DecimalLaws.sqrt_rounded x requires
+      """
+
+    law sqrt_precision(x, p, mode),
+      requires:
+        representable?(x) and elem(x, 0) == 1 and elem(x, 1) != 0 and is_integer(p) and p > 0 and
+          mode in @modes,
+      ensures:
+        rounded_root?(
+          Decimal.Context.with(%Decimal.Context{precision: p, rounding: mode}, fn ->
+            Decimal.sqrt(decimal(x))
+          end),
+          x,
+          p
+        ),
+      proof: ~LEAN"""
+      exact DecimalLaws.sqrt_precision x p mode requires
       """
 
     law sqrt_square(r, f),
@@ -110,6 +128,33 @@ defmodule Decimal.SqrtLawsTest do
   end
 
   def correctly_rooted?(_root, _x), do: false
+
+  # The root is the square root of x rounded half even to `precision` digits:
+  # an exact root of at most `precision` digits, or a coefficient n of
+  # `precision` digits whose unit has the exact root within half a unit of n,
+  # a tie going to an even n. Below 10^(precision - 1), the least such n, the
+  # largest coefficient of the next lower unit rounds up to it, so the root
+  # may be below that n by half of that lower unit. Both sides are squared and
+  # scaled by 400, at the smaller of the exponents of x and of the square of
+  # the unit.
+  def rounded_root?(%Decimal{sign: 1, coef: coef, exp: exp}, {1, c, e}, precision)
+      when is_integer(coef) and coef > 0 do
+    base = min(e, 2 * exp)
+    value = 400 * c * pow10(e - base)
+    scale = pow10(2 * exp - base)
+    least = pow10(precision - 1)
+    low = if coef == least, do: 20 * coef - 1, else: 20 * coef - 10
+    high = 20 * coef + 10
+
+    coef < pow10(precision) and
+      (400 * coef * coef * scale == value or
+         (coef >= least and
+            (low * low * scale < value or
+               (low * low * scale == value and (coef == least or rem(coef, 2) == 0))) and
+            (value < high * high * scale or (value == high * high * scale and rem(coef, 2) == 0))))
+  end
+
+  def rounded_root?(_root, _x, _precision), do: false
 
   # No flags when the root squares to x, and `:inexact` and `:rounded`
   # otherwise.
