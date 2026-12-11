@@ -321,7 +321,7 @@ theorem add_negate (x y : Term) (requires : «add_negate:requires/2» x y = .ok 
     (by rw [snd]; exact r3)
   have w2 := add_round_writes n s1 c1 e1 s2 c2 e2 hs1 hs2 hX r2 r3
   have w3 := negate_writes n (rnd (sgn (exactX s1 c1 e1 s2 c2 e2)) (exactX s1 c1 e1 s2 c2 e2).natAbs (min e1 e2)).1
-    _ _ r1 r2 r3
+    _ _ (rnd_ne_zero _ _ _ (by omega)) r1 r2 r3
   apply seq_writes
   simp only [Lynx.apply_eq, «add_negate:ensures/2», negated_tuple, decimal_tuple, ofExcept_ok_bind]
   apply writes_bind w1
@@ -364,7 +364,8 @@ theorem sub_anticommutative (x y : Term) (requires : «sub_anticommutative:requi
     (by rw [snd]; exact r3)
   have w2 := add_round_writes n s1 c1 e1 (-s2) c2 e2 hs1 (by omega) hX r2 r3
   have w3 := negate_writes (n + 1)
-    (rnd (sgn (exactX s1 c1 e1 (-s2) c2 e2)) (exactX s1 c1 e1 (-s2) c2 e2).natAbs (min e1 e2)).1 _ _ r1 r2 r3
+    (rnd (sgn (exactX s1 c1 e1 (-s2) c2 e2)) (exactX s1 c1 e1 (-s2) c2 e2).natAbs (min e1 e2)).1 _ _
+    (rnd_ne_zero _ _ _ (by omega)) r1 r2 r3
   apply seq_writes
   simp only [Lynx.apply_eq, «sub_anticommutative:ensures/2», decimal_tuple, ofExcept_ok_bind, sub_code]
   apply writes_bind w1

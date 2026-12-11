@@ -188,7 +188,8 @@ theorem mult_negate (x y : Term)
   have w1 := mult_round_writes n (-s1) c1 e1 s2 c2 e2 (by omega) hs2 z1 z2 (by rw [snd]; exact r2)
     (by rw [snd]; exact r3)
   have w2 := mult_round_writes n s1 c1 e1 s2 c2 e2 hs1 hs2 z1 z2 r2 r3
-  have w3 := negate_writes n (rnd (s1 * s2) (c1 * c2) (e1 + e2)).1 _ _ r1 r2 r3
+  have w3 := negate_writes n (rnd (s1 * s2) (c1 * c2) (e1 + e2)).1 _ _
+    (rnd_ne_zero _ _ _ (Nat.mul_ne_zero z1 z2)) r1 r2 r3
   apply seq_writes
   simp only [Lynx.apply_eq, «mult_negate:ensures/2», negated_tuple, decimal_tuple, ofExcept_ok_bind]
   apply writes_bind w1
