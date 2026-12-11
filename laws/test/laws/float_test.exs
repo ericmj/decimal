@@ -26,6 +26,13 @@ defmodule Decimal.FloatLawsTest do
       proof: ~LEAN"""
       exact DecimalLaws.to_float_nearest x requires
       """
+
+    law from_float_round_trip(f),
+      requires: is_float(f) and normal_float?(f),
+      ensures: Decimal.to_float(Decimal.from_float(f)) === f,
+      proof: ~LEAN"""
+      exact DecimalLaws.from_float_round_trip f requires
+      """
   end
 
   # The bounds `to_float/1` accepts: 2.2250738585072014E-308 and
@@ -35,6 +42,12 @@ defmodule Decimal.FloatLawsTest do
 
     value_compare(value, %Decimal{sign: 1, coef: 22_250_738_585_072_014, exp: -324}) != :lt and
       value_compare(value, %Decimal{sign: 1, coef: 17_976_931_348_623_158, exp: 292}) != :gt
+  end
+
+  # A nonzero float with a nonzero biased exponent: neither zero nor subnormal.
+  def normal_float?(float) do
+    <<_sign::1, exp::11, _fraction::52>> = <<float::float>>
+    exp != 0
   end
 
   # Whether the normal float has the sign of the nonzero decimal and is the
