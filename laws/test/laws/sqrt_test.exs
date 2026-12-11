@@ -49,6 +49,24 @@ defmodule Decimal.SqrtLawsTest do
       exact DecimalLaws.sqrt_precision x p mode requires
       """
 
+    law sqrt_rounding(x, p, emax, mode),
+      requires:
+        representable?(x) and elem(x, 0) == 1 and elem(x, 1) != 0 and is_integer(p) and p > 0 and
+          is_integer(emax) and emax >= -6143 and mode in @modes,
+      ensures:
+        Decimal.Context.with(%Decimal.Context{precision: p, emax: emax, rounding: mode}, fn ->
+          Decimal.sqrt(decimal(x))
+        end) ==
+          Decimal.Context.with(
+            %Decimal.Context{precision: p, emax: emax, rounding: :half_even},
+            fn ->
+              Decimal.sqrt(decimal(x))
+            end
+          ),
+      proof: ~LEAN"""
+      exact DecimalLaws.sqrt_rounding x p emax mode requires
+      """
+
     law sqrt_square(r, f),
       requires: is_integer(r) and r > 0 and representable?({1, r * r, 2 * f}),
       ensures: Decimal.sqrt(decimal({1, r * r, 2 * f})) == decimal({1, r, f}),
