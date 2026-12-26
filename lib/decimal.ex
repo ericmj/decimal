@@ -1746,7 +1746,7 @@ defmodule Decimal do
       decimal-part   ::=  digits "." [digits] | ["."] digits
       exponent-part  ::=  indicator [sign] digits
       infinity       ::=  "Infinity" | "Inf"
-      nan            ::=  "NaN" [digits]
+      nan            ::=  "NaN"
       numeric-value  ::=  decimal-part [exponent-part] | infinity
       numeric-string ::=  [sign] numeric-value | [sign] nan
 
