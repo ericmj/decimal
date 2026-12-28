@@ -8,7 +8,8 @@ public import DecimalLaws.Trailing
 /-!
 `to_string/2` with `:normal` writes a finite decimal with a positive exponent as its coefficient
 digits followed by `exp` zeros, which `parse/1` reads back with the same sign and value, through the
-well-formed path or the trailing zeros path. That proves the `parse_to_string_normal_value` law.
+well-formed path or the trailing zeros path. Zero is written without those zeros, as its text with
+exponent 0. That proves the `parse_to_string_normal_value` law.
 -/
 
 open Lynx Lynx.Conversions
@@ -22,10 +23,10 @@ theorem check_normal_pos_code (s : Int) (c : Nat) (e : Int) (hc : c < 10 ^ 34) (
   have L2 : (dg c).length ≤ 34 := dg_len_le c 34 (by decide) hc
   simp [Elixir.Decimal.«check_to_string_max_digits!/3», Elixir.Decimal.«to_string_digit_count/2»,
     Term.getMapKeys, coef_length_code c]
-  simp (disch := omega) [ite_t, ite_f, Elixir.Decimal.«normal_digit_count/2»]
+  by_cases c0 : c = 0 <;> simp (disch := omega) [c0, ite_t, ite_f, Elixir.Decimal.«normal_digit_count/2»]
 
 theorem do_to_string_normal_pos_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e : Int) (hc : c < 10 ^ 34)
-    (he : 0 < e ∧ e ≤ 6144) :
+    (pos : 0 < c) (he : 0 < e ∧ e ≤ 6144) :
     Elixir.Decimal.«do_to_string/2» (dec s c e) (.atom "normal") =
       .ok (bin (sgnB s ++ dg c ++ List.replicate e.toNat 48)) := by
   have L1 := dg_len_pos c
@@ -35,20 +36,42 @@ theorem do_to_string_normal_pos_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat)
   rcases hs with rfl | rfl
   all_goals
     simp only [sgnB]
-    simp (disch := omega) [ite_t, zeroes_code]
+    simp (disch := omega) [show c ≠ 0 by omega, ite_t, zeroes_code]
     apply iolist_bin
     simp [Term.list, iodata_cons_int, iodata_nil, iodata_cons_bin, iodata_cons_cons]
     apply ByteArray.ext
     simp [ByteArray.data_append]
 
+theorem do_to_string_normal_zero_code (s : Int) (hs : s = 1 ∨ s = -1) (e : Int) (he : 0 < e) :
+    Elixir.Decimal.«do_to_string/2» (dec s (0 : Nat) e) (.atom "normal") = .ok (bin (sgnB s ++ nbody 0 0)) := by
+  have hd := integer_to_decimal_binary_code 0 (by decide)
+  rw [Int.natCast_zero] at hd
+  rw [Elixir.Decimal.«do_to_string/2».eq_def]
+  simp [Term.getMapKeys, hd, byte_size_bin]
+  rcases hs with rfl | rfl
+  all_goals
+    simp only [sgnB, nbody]
+    simp (disch := omega) [ite_t]
+    apply iolist_bin
+    simp [Term.list, iodata_cons_int, iodata_nil, iodata_bin, iodata_cons_bin, iodata_cons_cons] <;>
+      (apply ByteArray.ext; simp [ByteArray.data_append])
+
+theorem to_string_normal_zero_code (s : Int) (hs : s = 1 ∨ s = -1) (e : Int) (he : 0 < e ∧ e ≤ 6144) :
+    Elixir.Decimal.«to_string/2» (dec s (0 : Nat) e) (.atom "normal") = .ok (bin (sgnB s ++ nbody 0 0)) := by
+  have keys : Term.getMapKeys [.atom "__struct__"] (dec s (0 : Nat) e) = [.atom "Elixir.Decimal"] := by
+    simp [Term.getMapKeys]
+  simp only [Elixir.Decimal.«to_string/2», keys, check_normal_pos_code s 0 e (by decide) he,
+    do_to_string_normal_zero_code s hs e he.1]
+  simp
+
 theorem to_string_normal_pos_code (s : Int) (hs : s = 1 ∨ s = -1) (c : Nat) (e : Int) (hc : c < 10 ^ 34)
-    (he : 0 < e ∧ e ≤ 6144) :
+    (pos : 0 < c) (he : 0 < e ∧ e ≤ 6144) :
     Elixir.Decimal.«to_string/2» (dec s c e) (.atom "normal") =
       .ok (bin (sgnB s ++ dg c ++ List.replicate e.toNat 48)) := by
   have keys : Term.getMapKeys [.atom "__struct__"] (dec s c e) = [.atom "Elixir.Decimal"] := by
     simp [Term.getMapKeys]
   simp [Elixir.Decimal.«to_string/2», keys, check_normal_pos_code s c e hc he,
-    do_to_string_normal_pos_code s hs c e hc he]
+    do_to_string_normal_pos_code s hs c e hc pos he]
 
 theorem value_compare_eq (s c1 e1 c2 e2 : Int)
     (h : s * c1 * 10 ^ (e1 - min e1 e2).toNat = s * c2 * 10 ^ (e2 - min e1 e2).toNat) :
@@ -161,8 +184,17 @@ theorem parse_to_string_normal_value (x : Term)
       Lynx.apply «parse_to_string_normal_value:ensures/1» Erlang.program.fun_table depth x = .ok Term.true := by
   obtain ⟨s, c, E, rfl, hs, hc, hE⟩ := req_normal_value_facts x requires
   refine ⟨0, fun depth _ => ?_⟩
+  rcases Nat.eq_zero_or_pos c with rfl | pos
+  · obtain ⟨b, r, hbr, hb⟩ := nbody_cons 0 0
+    have hp := parse_nbody (Dispatcher.ofTable Erlang.program.fun_table depth) 0 0 (by decide) (by omega)
+    rw [hbr] at hp
+    have ts := to_string_normal_zero_code s hs E (by omega)
+    rw [hbr] at ts
+    simp only [Lynx.apply_eq, «parse_to_string_normal_value:ensures/1», decimal_tuple, Lynx.Except.ok_bind, ts,
+      parse_signed _ s hs 0 0 b r hb hp]
+    exact same_value_code s 0 0 0 E (value_compare_eq s 0 0 0 E (by simp))
   obtain ⟨c1, e1, hp, hv⟩ := parse_normal_pos depth s hs c E hc hE
-  have ts := to_string_normal_pos_code s hs c E hc (by omega)
+  have ts := to_string_normal_pos_code s hs c E hc pos (by omega)
   simp only [Int.toNat_natCast] at ts
   simp only [Lynx.apply_eq, «parse_to_string_normal_value:ensures/1», decimal_tuple, Lynx.Except.ok_bind, ts, hp]
   exact same_value_code s c1 e1 c E (value_compare_eq s c1 e1 c E hv)

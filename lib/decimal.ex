@@ -2029,7 +2029,8 @@ defmodule Decimal do
 
     iodata =
       if exp >= 0 do
-        [digits, zeroes(exp)]
+        # Zero is written as a single digit whatever its exponent
+        if exp > 0 and coef == 0, do: digits, else: [digits, zeroes(exp)]
       else
         diff = length + exp
 
@@ -2217,8 +2218,9 @@ defmodule Decimal do
 
   defp to_string_digit_count(%Decimal{coef: coef}, _type) when coef in [:NaN, :inf], do: 0
 
-  defp to_string_digit_count(%Decimal{coef: coef, exp: exp}, :normal),
-    do: normal_digit_count(coef_length(coef), exp)
+  defp to_string_digit_count(%Decimal{coef: coef, exp: exp}, :normal) do
+    if exp > 0 and coef == 0, do: 1, else: normal_digit_count(coef_length(coef), exp)
+  end
 
   defp to_string_digit_count(%Decimal{coef: coef, exp: exp}, :xsd),
     do: xsd_digit_count(coef, exp)
