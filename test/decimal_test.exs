@@ -1279,6 +1279,9 @@ defmodule DecimalTest do
     assert Decimal.to_string(~d"0.0042", :normal) == "0.0042"
     assert Decimal.to_string(~d"-1", :normal) == "-1"
     assert Decimal.to_string(~d"-0", :normal) == "-0"
+    assert Decimal.to_string(~d"0e3", :normal) == "0"
+    assert Decimal.to_string(~d"-0e3", :normal) == "-0"
+    assert Decimal.to_string(~d"0e-3", :normal) == "0.000"
     assert Decimal.to_string(~d"-1.23", :normal) == "-1.23"
     assert Decimal.to_string(~d"-0.0123", :normal) == "-0.0123"
     assert Decimal.to_string(~d"nan", :normal) == "NaN"
@@ -1379,6 +1382,7 @@ defmodule DecimalTest do
   test "to_string/3 with limits" do
     assert Decimal.to_string(~d"123", :scientific, max_digits: 3) == "123"
     assert Decimal.to_string(~d"1e2", :normal, max_digits: 3) == "100"
+    assert Decimal.to_string(~d"0e2", :normal, max_digits: 1) == "0"
     assert Decimal.to_string(~d"1e2", :xsd, max_digits: 4) == "100.0"
 
     assert Decimal.to_string(Decimal.new(1, 1, 100_000), :scientific, max_digits: 7) ==
