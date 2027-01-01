@@ -3351,16 +3351,26 @@ defmodule Decimal do
 
   # `to_string(d, :normal)` writes a positive exponent as trailing zeros, so an
   # integer over the digit limit is checked again with them counted as exponent.
-  # The exponent bound is checked first so that long runs of zeros are rejected
-  # without being counted, and no more zeros are moved than the exponent can hold.
+  # A negative written exponent can offset the zeros moved, so it is read
+  # first: moving `fold` zeros gives a final exponent of
+  # `explicit_exp + fold`, which has to stay within the exponent limit, and
+  # no more zeros are moved than the exponent limit plus that offset allows.
+  # The written exponent is bounded by the exponent limit plus the
+  # significant digit count, since moving every significant digit could not
+  # bring a larger magnitude back within the limit, so a long run of exponent
+  # digits is still rejected without being converted.
   defp parse_integer_trailing_zeros(bin, size, size, leading_zeros, after_int, limits) do
     significant = size - leading_zeros
     digits = binary_part(bin, 0, size)
 
-    with true <- within_exponent_limit?(significant - limits.max_digits, limits.max_exponent),
-         trailing_zeros = count_trailing_zeros(digits, 0, limits.max_exponent),
+    with {:ok, explicit_exp, rest} <-
+           parse_exp(after_int, 0, exponent_peek_limit(limits.max_exponent, significant)),
+         fold_limit = fold_limit(limits.max_exponent, explicit_exp),
+         true <- fold_limit >= significant - limits.max_digits,
+         trailing_zeros = count_trailing_zeros(digits, 0, fold_limit),
          false <- exceeds_limit?(significant - trailing_zeros, limits.max_digits),
-         {:ok, exp, rest} <- parse_exp(after_int, -trailing_zeros, limits.max_exponent) do
+         exp = explicit_exp + trailing_zeros,
+         true <- within_exponent_limit?(exp, limits.max_exponent) do
       coef = :erlang.binary_to_integer(binary_part(digits, 0, size - trailing_zeros))
       {%Decimal{coef: coef, exp: exp}, rest}
     else
@@ -3370,6 +3380,14 @@ defmodule Decimal do
 
   defp parse_integer_trailing_zeros(_bin, _int_size, _total_size, _leading, _rest, _limits),
     do: :error
+
+  defp exponent_peek_limit(:infinity, _significant), do: :infinity
+  defp exponent_peek_limit(max_exponent, significant), do: max_exponent + significant
+
+  defp fold_limit(:infinity, _explicit_exp), do: :infinity
+
+  defp fold_limit(max_exponent, explicit_exp),
+    do: max_exponent - Kernel.min(explicit_exp, 0)
 
   defp count_trailing_zeros(digits, count, max)
        when count < byte_size(digits) and count != max do

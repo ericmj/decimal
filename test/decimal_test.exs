@@ -115,6 +115,15 @@ defmodule DecimalTest do
     assert Decimal.parse("1200", max_digits: 3, max_exponent: 1) == {d(1, 120, 1), ""}
     assert Decimal.parse("1200", max_digits: 2, max_exponent: :infinity) == {d(1, 12, 2), ""}
 
+    # A negative written exponent offsets the trailing zeros moved into the
+    # exponent, so these are within both limits.
+    assert Decimal.parse("1200e-2", max_digits: 2, max_exponent: 0) == {d(1, 12, 0), ""}
+    assert Decimal.parse("1200e-1", max_digits: 2, max_exponent: 1) == {d(1, 12, 1), ""}
+    assert Decimal.parse("12000e-5", max_digits: 3, max_exponent: 2) == {d(1, 12, -2), ""}
+    assert Decimal.parse("1200e-10", max_digits: 2, max_exponent: 5) == :error
+
+    assert Decimal.parse("1" <> String.duplicate("0", 7000) <> "e-7000") == {d(1, 1, 0), ""}
+
     assert Decimal.parse("1e10", max_exponent: 10) == {d(1, 1, 10), ""}
     assert Decimal.parse("1e10", max_exponent: 9) == :error
 
